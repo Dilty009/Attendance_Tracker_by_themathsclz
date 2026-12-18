@@ -1,0 +1,366 @@
+import { useCallback, useEffect, useState } from 'react';
+import { DEFAULT_CLASSES, generateStudentCode } from '../data/defaultClasses';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  AttendanceRecord,
+  AttendanceStatus,
+  ClassGroup,
+  FeeType,
+  MarkedVia,
+  PaymentRecord,
+  Student,
+} from '../types';
+import { getTodayISO } from '../utils/dates';
+
+const STORAGE_KEYS = {
+  classes: 'classtrack_classes_v1',
+  students: 'classtrack_students_v1',
+  attendance: 'classtrack_attendance_v1',
+  payments: 'classtrack_payments_v1',
+};
+
+function readLS<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLS<T>(key: string, value: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function makeId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function useClassStore(isAuthenticated: boolean) {
+  const [classes, setClasses] = useState<ClassGroup[]>(() =>
+    isSupabaseConfigured ? DEFAULT_CLASSES : readLS(STORAGE_KEYS.classes, DEFAULT_CLASSES)
+  );
+  const [students, setStudents] = useState<Student[]>(() =>
+    isSupabaseConfigured ? [] : readLS(STORAGE_KEYS.students, [])
+  );
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>(() =>
+    isSupabaseConfigured ? [] : readLS(STORAGE_KEYS.attendance, [])
+  );
+  const [payments, setPayments] = useState<PaymentRecord[]>(() =>
+    isSupabaseConfigured ? [] : readLS(STORAGE_KEYS.payments, [])
+  );
+  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [error, setError] = useState<string | null>(null);
+
+  // Persist to localStorage in Local Mode
+  useEffect(() => {
+    if (!isSupabaseConfigured) writeLS(STORAGE_KEYS.classes, classes);
+  }, [classes]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) writeLS(STORAGE_KEYS.students, students);
+  }, [students]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) writeLS(STORAGE_KEYS.attendance, attendance);
+  }, [attendance]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) writeLS(STORAGE_KEYS.payments, payments);
+  }, [payments]);
+
+  // Load everything from Supabase when configured & authenticated
+  const refreshFromSupabase = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase || !isAuthenticated) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const [clsRes, stuRes, attRes, payRes] = await Promise.all([
+        supabase.from('classes').select('*').order('town').order('grade'),
+        supabase.from('students').select('*').order('name'),
+        supabase.from('attendance').select('*'),
+        supabase.from('payments').select('*'),
+      ]);
+
+      if (clsRes.error) throw clsRes.error;
+      if (stuRes.error) throw stuRes.error;
+      if (attRes.error) throw attRes.error;
+      if (payRes.error) throw payRes.error;
+
+      setClasses(clsRes.data && clsRes.data.length > 0 ? (clsRes.data as ClassGroup[]) : DEFAULT_CLASSES);
+      setStudents((stuRes.data as Student[]) ?? []);
+      setAttendance((attRes.data as AttendanceRecord[]) ?? []);
+      setPayments((payRes.data as PaymentRecord[]) ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load data from Supabase');
+    } finally {
+      setLoading(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    refreshFromSupabase();
+  }, [refreshFromSupabase]);
+
+  const updateClassFee = useCallback(async (classId: string, monthlyFee: number) => {
+    setClasses((prev) =>
+      prev.map((c) => (c.id === classId ? { ...c, monthly_fee: monthlyFee } : c))
+    );
+    if (isSupabaseConfigured && supabase) {
+      const { error: err } = await supabase
+        .from('classes')
+        .update({ monthly_fee: monthlyFee })
+        .eq('id', classId);
+      if (err) setError(err.message);
+    }
+  }, []);
+
+  const addStudent = useCallback(
+    async (input: {
+      name: string;
+      class_id: string;
+      parent_whatsapp: string;
+      fee_type: FeeType;
+    }): Promise<Student | null> => {
+      const cls = classes.find((c) => c.id === input.class_id);
+      if (!cls) return null;
+
+      const studentCode = generateStudentCode(
+        cls,
+        students.map((s) => s.student_code)
+      );
+
+      if (isSupabaseConfigured && supabase) {
+        const { data, error: err } = await supabase
+          .from('students')
+          .insert({
+            student_code: studentCode,
+            name: input.name.trim(),
+            class_id: input.class_id,
+            parent_whatsapp: input.parent_whatsapp.trim(),
+            fee_type: input.fee_type,
+            active: true,
+          })
+          .select()
+          .single();
+
+        if (err) {
+          setError(err.message);
+          return null;
+        }
+        const created = data as Student;
+        setStudents((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+        return created;
+      }
+
+      const created: Student = {
+        id: makeId(),
+        student_code: studentCode,
+        name: input.name.trim(),
+        class_id: input.class_id,
+        parent_whatsapp: input.parent_whatsapp.trim(),
+        fee_type: input.fee_type,
+        active: true,
+        created_at: new Date().toISOString(),
+      };
+      setStudents((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      return created;
+    },
+    [classes, students]
+  );
+
+  const updateStudent = useCallback(
+    async (
+      studentId: string,
+      patch: Partial<Pick<Student, 'name' | 'class_id' | 'parent_whatsapp' | 'fee_type' | 'active'>>
+    ) => {
+      setStudents((prev) =>
+        prev
+          .map((s) => (s.id === studentId ? { ...s, ...patch } : s))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      );
+      if (isSupabaseConfigured && supabase) {
+        const { error: err } = await supabase.from('students').update(patch).eq('id', studentId);
+        if (err) setError(err.message);
+      }
+    },
+    []
+  );
+
+  const deleteStudent = useCallback(async (studentId: string) => {
+    setStudents((prev) => prev.filter((s) => s.id !== studentId));
+    setAttendance((prev) => prev.filter((a) => a.student_id !== studentId));
+    setPayments((prev) => prev.filter((p) => p.student_id !== studentId));
+    if (isSupabaseConfigured && supabase) {
+      const { error: err } = await supabase.from('students').delete().eq('id', studentId);
+      if (err) setError(err.message);
+    }
+  }, []);
+
+  const markAttendance = useCallback(
+    async (
+      studentId: string,
+      classId: string,
+      date: string,
+      status: AttendanceStatus,
+      via: MarkedVia = 'tap'
+    ) => {
+      const nowIso = new Date().toISOString();
+      setAttendance((prev) => {
+        const idx = prev.findIndex((a) => a.student_id === studentId && a.date === date);
+        if (idx >= 0) {
+          const updated = [...prev];
+          updated[idx] = { ...updated[idx], status, marked_via: via, marked_at: nowIso };
+          return updated;
+        }
+        return [
+          ...prev,
+          {
+            id: makeId(),
+            student_id: studentId,
+            class_id: classId,
+            date,
+            status,
+            marked_via: via,
+            marked_at: nowIso,
+          },
+        ];
+      });
+
+      if (isSupabaseConfigured && supabase) {
+        const { error: err } = await supabase.from('attendance').upsert(
+          {
+            student_id: studentId,
+            class_id: classId,
+            date,
+            status,
+            marked_via: via,
+            marked_at: nowIso,
+          },
+          { onConflict: 'student_id,date' }
+        );
+        if (err) setError(err.message);
+      }
+    },
+    []
+  );
+
+  const clearAttendance = useCallback(async (studentId: string, date: string) => {
+    setAttendance((prev) => prev.filter((a) => !(a.student_id === studentId && a.date === date)));
+    if (isSupabaseConfigured && supabase) {
+      const { error: err } = await supabase
+        .from('attendance')
+        .delete()
+        .eq('student_id', studentId)
+        .eq('date', date);
+      if (err) setError(err.message);
+    }
+  }, []);
+
+  const recordPayment = useCallback(
+    async (
+      studentId: string,
+      classId: string,
+      month: string,
+      amount: number,
+      cardType: FeeType,
+      note = ''
+    ) => {
+      const paidAt = getTodayISO();
+      setPayments((prev) => {
+        const idx = prev.findIndex((p) => p.student_id === studentId && p.month === month);
+        if (idx >= 0) {
+          const updated = [...prev];
+          updated[idx] = { ...updated[idx], amount, card_type: cardType, paid_at: paidAt, note };
+          return updated;
+        }
+        return [
+          ...prev,
+          {
+            id: makeId(),
+            student_id: studentId,
+            class_id: classId,
+            month,
+            amount,
+            card_type: cardType,
+            paid_at: paidAt,
+            note,
+          },
+        ];
+      });
+
+      if (isSupabaseConfigured && supabase) {
+        const { error: err } = await supabase.from('payments').upsert(
+          {
+            student_id: studentId,
+            class_id: classId,
+            month,
+            amount,
+            card_type: cardType,
+            paid_at: paidAt,
+            note,
+          },
+          { onConflict: 'student_id,month' }
+        );
+        if (err) setError(err.message);
+      }
+    },
+    []
+  );
+
+  const removePayment = useCallback(async (studentId: string, month: string) => {
+    setPayments((prev) => prev.filter((p) => !(p.student_id === studentId && p.month === month)));
+    if (isSupabaseConfigured && supabase) {
+      const { error: err } = await supabase
+        .from('payments')
+        .delete()
+        .eq('student_id', studentId)
+        .eq('month', month);
+      if (err) setError(err.message);
+    }
+  }, []);
+
+  const loadSampleStudents = useCallback(async () => {
+    const samples: Array<{ name: string; class_id: string; parent_whatsapp: string; fee_type: FeeType }> = [
+      { name: 'Kasun Perera', class_id: 'ja-ela-g10', parent_whatsapp: '0771234567', fee_type: 'full' },
+      { name: 'Nethmi Silva', class_id: 'ja-ela-g10', parent_whatsapp: '0712345678', fee_type: 'half' },
+      { name: 'Dinuka Fernando', class_id: 'ja-ela-g12', parent_whatsapp: '0763456789', fee_type: 'full' },
+      { name: 'Tharushi Jayasinghe', class_id: 'ja-ela-g12', parent_whatsapp: '0779876543', fee_type: 'free' },
+      { name: 'Sithum Bandara', class_id: 'welipillewa-g9', parent_whatsapp: '0704567890', fee_type: 'full' },
+      { name: 'Hiruni Wijesekara', class_id: 'welipillewa-g11', parent_whatsapp: '0755678901', fee_type: 'full' },
+    ];
+    for (const s of samples) {
+      await addStudent(s);
+    }
+  }, [addStudent]);
+
+  return {
+    classes,
+    students,
+    attendance,
+    payments,
+    loading,
+    error,
+    setError,
+    refreshFromSupabase,
+    updateClassFee,
+    addStudent,
+    updateStudent,
+    deleteStudent,
+    markAttendance,
+    clearAttendance,
+    recordPayment,
+    removePayment,
+    loadSampleStudents,
+  };
+}

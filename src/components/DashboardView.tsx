@@ -1,0 +1,252 @@
+import React, { useMemo } from 'react';
+import {
+  ArrowRight,
+  CalendarCheck,
+  Cloud,
+  HardDrive,
+  MapPin,
+  Sparkles,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import { calculateExpectedFee } from '../data/defaultClasses';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { AttendanceRecord, ClassGroup, PaymentRecord, Student, TabKey, Town } from '../types';
+import { getCurrentMonthISO, getTodayISO } from '../utils/dates';
+import { formatMonthEnglish } from '../utils/whatsapp';
+
+interface DashboardViewProps {
+  classes: ClassGroup[];
+  students: Student[];
+  attendance: AttendanceRecord[];
+  payments: PaymentRecord[];
+  onJumpToClass: (town: Town, classId: string, tab: TabKey) => void;
+  onLoadSamples: () => Promise<void>;
+}
+
+export const DashboardView: React.FC<DashboardViewProps> = ({
+  classes,
+  students,
+  attendance,
+  payments,
+  onJumpToClass,
+  onLoadSamples,
+}) => {
+  const today = getTodayISO();
+  const currentMonth = getCurrentMonthISO();
+
+  const stats = useMemo(() => {
+    const classMap = new Map(classes.map((c) => [c.id, c]));
+    const monthPayments = payments.filter((p) => p.month === currentMonth);
+    const paidStudentIds = new Set(monthPayments.map((p) => p.student_id));
+
+    const collected = monthPayments.reduce((sum, p) => sum + p.amount, 0);
+    let pending = 0;
+    let unpaidCount = 0;
+
+    for (const s of students) {
+      if (s.fee_type === 'free' || paidStudentIds.has(s.id)) continue;
+      const cls = classMap.get(s.class_id);
+      if (cls) {
+        pending += calculateExpectedFee(cls.monthly_fee, s.fee_type);
+        unpaidCount++;
+      }
+    }
+
+    const todayPresent = attendance.filter(
+      (a) => a.date === today && a.status === 'present'
+    ).length;
+
+    return {
+      totalStudents: students.length,
+      collected,
+      pending,
+      unpaidCount,
+      todayPresent,
+    };
+  }, [classes, students, attendance, payments, today, currentMonth]);
+
+  const studentsByClass = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const s of students) map[s.class_id] = (map[s.class_id] ?? 0) + 1;
+    return map;
+  }, [students]);
+
+  const jaElaClasses = classes.filter((c) => c.town === 'Ja-Ela');
+  const welipillewaClasses = classes.filter((c) => c.town === 'Welipillewa');
+
+  return (
+    <div className="space-y-5">
+      {/* Sync Status Pill */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-extrabold text-slate-900">Overview</h2>
+          <p className="text-xs text-slate-500">{formatMonthEnglish(currentMonth)}</p>
+        </div>
+        <div
+          className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border ${
+            isSupabaseConfigured
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : 'bg-amber-50 text-amber-800 border-amber-200'
+          }`}
+        >
+          {isSupabaseConfigured ? (
+            <>
+              <Cloud className="w-3.5 h-3.5" />
+              <span>Cloud Sync</span>
+            </>
+          ) : (
+            <>
+              <HardDrive className="w-3.5 h-3.5" />
+              <span>Local Mode</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-3xl p-4 shadow-md shadow-blue-600/20 col-span-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-blue-100 uppercase tracking-wider">
+              {formatMonthEnglish(currentMonth)} Fees Collected
+            </span>
+            <Wallet className="w-5 h-5 text-blue-200" />
+          </div>
+          <div className="text-3xl font-extrabold mt-1.5">
+            Rs. {stats.collected.toLocaleString()}
+          </div>
+          <div className="text-xs text-blue-100 mt-1.5 flex items-center justify-between">
+            <span>Pending: Rs. {stats.pending.toLocaleString()}</span>
+            <span>{stats.unpaidCount} unpaid</span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+          <div className="flex items-center gap-2 text-slate-500">
+            <Users className="w-4 h-4 text-blue-600" />
+            <span className="text-xs font-semibold">Total Students</span>
+          </div>
+          <div className="text-2xl font-extrabold text-slate-900 mt-1.5">
+            {stats.totalStudents}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Across 14 classes</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+          <div className="flex items-center gap-2 text-slate-500">
+            <CalendarCheck className="w-4 h-4 text-emerald-600" />
+            <span className="text-xs font-semibold">Today Present</span>
+          </div>
+          <div className="text-2xl font-extrabold text-emerald-700 mt-1.5">
+            {stats.todayPresent}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-0.5">{today}</div>
+        </div>
+      </div>
+
+      {/* Empty State Helper */}
+      {students.length === 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-3">
+          <div className="flex items-start gap-2.5">
+            <Sparkles className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Ready to start!</h3>
+              <p className="text-xs text-slate-600 mt-0.5">
+                All 14 classes (Ja-Ela & Welipillewa) are already set up. Add your students or load
+                a few sample students to test QR codes, attendance, and Sinhala WhatsApp messages.
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => onJumpToClass('Ja-Ela', 'ja-ela-g10', 'students')}
+              className="flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold shadow-xs"
+            >
+              Add First Student
+            </button>
+            <button
+              type="button"
+              onClick={onLoadSamples}
+              className="flex-1 py-2.5 rounded-xl bg-white border border-blue-200 text-blue-700 text-xs font-semibold"
+            >
+              Load 6 Sample Students
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Town 1: Ja-Ela */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-1.5 px-1">
+          <MapPin className="w-4 h-4 text-blue-600" />
+          <h3 className="text-sm font-bold text-slate-800">Ja-Ela Classes (8)</h3>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {jaElaClasses.map((cls) => {
+            const count = studentsByClass[cls.id] ?? 0;
+            const isAL = cls.grade >= 12;
+            return (
+              <button
+                key={cls.id}
+                type="button"
+                onClick={() => onJumpToClass('Ja-Ela', cls.id, 'attendance')}
+                className={`text-left p-3 rounded-2xl border bg-white hover:border-blue-300 active:scale-[0.98] transition shadow-xs ${
+                  isAL ? 'border-indigo-200/80' : 'border-slate-200/80'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`text-sm font-extrabold ${
+                      isAL ? 'text-indigo-700' : 'text-slate-900'
+                    }`}
+                  >
+                    Grade {cls.grade}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                </div>
+                <div className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">
+                  {cls.subject}
+                </div>
+                <div className="text-[11px] font-semibold text-blue-700 mt-1.5">
+                  {count} {count === 1 ? 'student' : 'students'}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Town 2: Welipillewa */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-1.5 px-1">
+          <MapPin className="w-4 h-4 text-emerald-600" />
+          <h3 className="text-sm font-bold text-slate-800">Welipillewa Classes (6)</h3>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {welipillewaClasses.map((cls) => {
+            const count = studentsByClass[cls.id] ?? 0;
+            return (
+              <button
+                key={cls.id}
+                type="button"
+                onClick={() => onJumpToClass('Welipillewa', cls.id, 'attendance')}
+                className="text-left p-3 rounded-2xl border border-slate-200/80 bg-white hover:border-emerald-300 active:scale-[0.98] transition shadow-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-extrabold text-slate-900">Grade {cls.grade}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                </div>
+                <div className="text-[11px] font-medium text-slate-500 mt-0.5">{cls.subject}</div>
+                <div className="text-[11px] font-semibold text-emerald-700 mt-1.5">
+                  {count} {count === 1 ? 'student' : 'students'}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};

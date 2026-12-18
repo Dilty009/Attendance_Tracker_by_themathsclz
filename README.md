@@ -1,0 +1,54 @@
+# Maths Class Tracker (Attendance & Fees PWA)
+
+A mobile-first Progressive Web App (PWA) designed for iPhone to track weekly student attendance (1-tap checklist + QR Code scanning) and monthly class fees (Full / Half / Free cards) with 1-tap Sinhala WhatsApp notifications.
+
+## Classes Included
+- **Ja-Ela:** Grades 6–11 Mathematics & Grades 12–13 Combined Mathematics (8 classes)
+- **Welipillewa:** Grades 6–11 Mathematics (6 classes)
+
+## Features
+- **1-Tap Attendance Checklist** + **Live Camera QR Code Scanner**
+- **Student QR ID Cards** (auto-generated, downloadable PNG & iPhone Share Sheet to WhatsApp)
+- **Monthly Fee Tracking** (Full Fee, Half Card, Free Card + editable monthly fee per class)
+- **Inline Fee Status** while taking attendance & scanning QR codes
+- **1-Tap Sinhala WhatsApp Messages:** Absent Alerts, Payment Receipts, and Fee Reminders
+- **Cloud Sync + Teacher Login** via Supabase (Free Tier), with automatic Local Mode fallback
+
+---
+
+## Setup & Free Deployment Guide
+
+### 1. Local Development
+```bash
+npm install
+npm run dev
+```
+
+### 2. Connect Supabase (Free Cloud Database & Teacher Login)
+1. Go to [supabase.com](https://supabase.com) and create a free project.
+2. Open **SQL Editor** → paste and run the entire script from [`supabase/schema.sql`](supabase/schema.sql).
+3. Go to **Authentication → Users → Add User** and create your Teacher email & password.
+4. Go to **Project Settings → API** and copy your **Project URL** and **anon public key**.
+5. Copy `.env.example` to `.env` and fill in your values:
+   ```env
+   VITE_SUPABASE_URL=https://your-project-id.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-anon-key
+   ```
+
+### 3. Push to GitHub & Deploy Free on Vercel
+1. Create a new repository on GitHub (e.g. `maths-class-tracker`).
+2. Push this project:
+   ```bash
+   git remote add origin https://github.com/YOUR_USERNAME/maths-class-tracker.git
+   git branch -M main
+   git push -u origin main
+   ```
+3. Go to [vercel.com](https://vercel.com), sign in with GitHub, and click **Add New → Project** → import your repo.
+4. Under **Environment Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+5. Click **Deploy**!
+
+### 4. Install on iPhone
+1. Open your Vercel URL in **Safari** on your iPhone.
+2. Tap the **Share** button (square with arrow pointing up).
+3. Tap **Add to Home Screen** → **Add**.
+4. Open the app from your Home Screen — it runs full-screen with camera QR scanning enabled!

@@ -1,0 +1,274 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Html5Qrcode } from 'html5-qrcode';
+import { Camera, CheckCircle2, CreditCard, Keyboard, X, AlertCircle } from 'lucide-react';
+import { calculateExpectedFee } from '../data/defaultClasses';
+import { ClassGroup, FeeType, PaymentRecord, Student } from '../types';
+
+interface QRScannerModalProps {
+  students: Student[];
+  classes: ClassGroup[];
+  payments: PaymentRecord[];
+  selectedClassId: string;
+  date: string;
+  month: string;
+  onMarkPresent: (student: Student) => Promise<void>;
+  onQuickPay: (student: Student, cls: ClassGroup, amount: number, cardType: FeeType) => Promise<void>;
+  onClose: () => void;
+}
+
+interface ScanFeedback {
+  type: 'success' | 'error';
+  message: string;
+  student?: Student;
+  cls?: ClassGroup;
+  isPaid?: boolean;
+  expectedFee?: number;
+}
+
+function playBeep() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.16);
+  } catch {
+    // ignore audio errors
+  }
+}
+
+export const QRScannerModal: React.FC<QRScannerModalProps> = ({
+  students,
+  classes,
+  payments,
+  selectedClassId,
+  date,
+  month,
+  onMarkPresent,
+  onQuickPay,
+  onClose,
+}) => {
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const lastScannedRef = useRef<{ code: string; time: number }>({ code: '', time: 0 });
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
+  const [manualCode, setManualCode] = useState('');
+  const [showManual, setShowManual] = useState(false);
+
+  const handleCode = async (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) return;
+
+    const now = Date.now();
+    if (lastScannedRef.current.code === code && now - lastScannedRef.current.time < 2800) {
+      return;
+    }
+    lastScannedRef.current = { code, time: now };
+
+    const student = students.find((s) => s.student_code.toUpperCase() === code);
+    if (!student) {
+      setFeedback({
+        type: 'error',
+        message: `Unknown QR code: "${code}"`,
+      });
+      return;
+    }
+
+    const cls = classes.find((c) => c.id === student.class_id);
+    await onMarkPresent(student);
+    playBeep();
+
+    const paidRecord = payments.find((p) => p.student_id === student.id && p.month === month);
+    const expectedFee = cls ? calculateExpectedFee(cls.monthly_fee, student.fee_type) : 0;
+    const isPaid = Boolean(paidRecord) || student.fee_type === 'free';
+
+    const classWarning =
+      student.class_id !== selectedClassId && cls
+        ? ` (Enrolled in ${cls.town} Gr ${cls.grade})`
+        : '';
+
+    setFeedback({
+      type: 'success',
+      message: `Marked Present${classWarning}`,
+      student,
+      cls,
+      isPaid,
+      expectedFee,
+    });
+  };
+
+  useEffect(() => {
+    const regionId = 'qr-reader-region';
+    let mounted = true;
+    const qr = new Html5Qrcode(regionId);
+    scannerRef.current = qr;
+
+    qr.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 230, height: 230 } },
+      (decodedText) => {
+        if (mounted) handleCode(decodedText);
+      },
+      () => {
+        // ignore per-frame decode errors
+      }
+    ).catch((err) => {
+      if (mounted) {
+        setCameraError(
+          typeof err === 'string'
+            ? err
+            : 'Camera access unavailable. Make sure you are on HTTPS and allowed camera access in Safari.'
+        );
+      }
+    });
+
+    return () => {
+      mounted = false;
+      if (scannerRef.current) {
+        scannerRef.current
+          .stop()
+          .then(() => scannerRef.current?.clear())
+          .catch(() => {
+            // ignore cleanup errors
+          });
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await handleCode(manualCode);
+    setManualCode('');
+  };
+
+  const handleQuickPayClick = async () => {
+    if (!feedback?.student || !feedback.cls) return;
+    const amount = feedback.expectedFee ?? 0;
+    await onQuickPay(feedback.student, feedback.cls, amount, feedback.student.fee_type);
+    setFeedback((prev) => (prev ? { ...prev, isPaid: true } : null));
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex flex-col justify-between safe-top safe-bottom">
+      {/* Top Bar */}
+      <div className="flex items-center justify-between px-5 py-4 text-white">
+        <div className="flex items-center gap-2.5">
+          <Camera className="w-5 h-5 text-blue-400" />
+          <div>
+            <h3 className="font-bold text-base leading-tight">QR Attendance Scanner</h3>
+            <p className="text-xs text-slate-400">Date: {date}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Camera Viewport */}
+      <div className="flex-1 flex flex-col items-center justify-center px-5">
+        <div className="w-full max-w-sm rounded-3xl overflow-hidden bg-black border-2 border-white/15 shadow-2xl relative">
+          <div id="qr-reader-region" className="w-full min-h-[290px]" />
+          {cameraError && (
+            <div className="p-5 text-center text-white space-y-2">
+              <AlertCircle className="w-9 h-9 text-amber-400 mx-auto" />
+              <p className="text-sm font-semibold">Camera Not Ready</p>
+              <p className="text-xs text-slate-300">{cameraError}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Last Scan Result Banner */}
+        {feedback && (
+          <div
+            className={`w-full max-w-sm mt-4 rounded-2xl p-4 shadow-lg border ${
+              feedback.type === 'success'
+                ? 'bg-emerald-950/90 border-emerald-500/50 text-white'
+                : 'bg-red-950/90 border-red-500/50 text-white'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              {feedback.type === 'success' ? (
+                <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle className="w-6 h-6 text-red-400 shrink-0 mt-0.5" />
+              )}
+              <div className="flex-1 min-w-0">
+                {feedback.student ? (
+                  <>
+                    <div className="font-bold text-base truncate">{feedback.student.name}</div>
+                    <div className="text-xs text-emerald-200 mt-0.5">{feedback.message}</div>
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      {feedback.isPaid ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                          {month} Fee: PAID ✓
+                        </span>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/25 text-red-200 border border-red-400/40">
+                            {month} Fee: UNPAID (Rs. {feedback.expectedFee?.toLocaleString()})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleQuickPayClick}
+                            className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 active:scale-95 transition"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            Mark Paid
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-sm font-medium">{feedback.message}</div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Manual Code Entry Fallback */}
+      <div className="px-5 pb-6 pt-3">
+        {showManual ? (
+          <form onSubmit={handleManualSubmit} className="max-w-sm mx-auto flex gap-2">
+            <input
+              type="text"
+              value={manualCode}
+              onChange={(e) => setManualCode(e.target.value)}
+              placeholder="Enter code (e.g. JE10-001)"
+              className="flex-1 px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-slate-400 text-sm uppercase outline-none focus:border-blue-400"
+            />
+            <button
+              type="submit"
+              className="px-4 py-3 rounded-xl bg-blue-600 text-white font-semibold text-sm"
+            >
+              Mark
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowManual(true)}
+            className="mx-auto flex items-center gap-2 text-xs font-medium text-slate-300 hover:text-white py-2 px-4 rounded-xl bg-white/10"
+          >
+            <Keyboard className="w-4 h-4" />
+            <span>Type Student Code Manually</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};

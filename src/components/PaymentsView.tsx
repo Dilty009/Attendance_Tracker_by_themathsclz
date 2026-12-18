@@ -1,0 +1,438 @@
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  MessageCircle,
+  RotateCcw,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { calculateExpectedFee } from '../data/defaultClasses';
+import { ClassGroup, FeeType, PaymentRecord, Student, Town } from '../types';
+import { getCurrentMonthISO, shiftMonth } from '../utils/dates';
+import {
+  buildFeeReminderMessage,
+  buildPaymentReceiptMessage,
+  formatMonthEnglish,
+  openWhatsApp,
+} from '../utils/whatsapp';
+import { ClassSelector } from './ClassSelector';
+
+interface PaymentsViewProps {
+  classes: ClassGroup[];
+  students: Student[];
+  payments: PaymentRecord[];
+  selectedTown: Town;
+  onSelectTown: (town: Town) => void;
+  selectedClassId: string;
+  onSelectClassId: (classId: string) => void;
+  onRecordPayment: (
+    studentId: string,
+    classId: string,
+    month: string,
+    amount: number,
+    cardType: FeeType,
+    note?: string
+  ) => Promise<void>;
+  onRemovePayment: (studentId: string, month: string) => Promise<void>;
+}
+
+export const PaymentsView: React.FC<PaymentsViewProps> = ({
+  classes,
+  students,
+  payments,
+  selectedTown,
+  onSelectTown,
+  selectedClassId,
+  onSelectClassId,
+  onRecordPayment,
+  onRemovePayment,
+}) => {
+  const [month, setMonth] = useState<string>(getCurrentMonthISO());
+  const [filter, setFilter] = useState<'all' | 'unpaid' | 'paid'>('all');
+  const [payingStudent, setPayingStudent] = useState<Student | null>(null);
+  const [payCardType, setPayCardType] = useState<FeeType>('full');
+  const [payAmount, setPayAmount] = useState<string>('');
+  const [payNote, setPayNote] = useState<string>('');
+
+  const currentClass = useMemo(
+    () => classes.find((c) => c.id === selectedClassId) ?? classes[0],
+    [classes, selectedClassId]
+  );
+
+  const studentCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const s of students) map[s.class_id] = (map[s.class_id] ?? 0) + 1;
+    return map;
+  }, [students]);
+
+  const classStudents = useMemo(
+    () => students.filter((s) => s.class_id === selectedClassId),
+    [students, selectedClassId]
+  );
+
+  const paymentByStudent = useMemo(() => {
+    const map = new Map<string, PaymentRecord>();
+    for (const p of payments) {
+      if (p.month === month) map.set(p.student_id, p);
+    }
+    return map;
+  }, [payments, month]);
+
+  const stats = useMemo(() => {
+    let collected = 0;
+    let pending = 0;
+    let paidCount = 0;
+    for (const s of classStudents) {
+      const rec = paymentByStudent.get(s.id);
+      if (rec) {
+        collected += rec.amount;
+        paidCount++;
+      } else if (s.fee_type === 'free') {
+        paidCount++;
+      } else {
+        pending += calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
+      }
+    }
+    return { collected, pending, paidCount, total: classStudents.length };
+  }, [classStudents, paymentByStudent, currentClass]);
+
+  const visibleStudents = useMemo(() => {
+    return classStudents.filter((s) => {
+      const isPaid = paymentByStudent.has(s.id) || s.fee_type === 'free';
+      if (filter === 'paid') return isPaid;
+      if (filter === 'unpaid') return !isPaid;
+      return true;
+    });
+  }, [classStudents, paymentByStudent, filter]);
+
+  const openPayModal = (s: Student) => {
+    setPayingStudent(s);
+    setPayCardType(s.fee_type);
+    setPayAmount(String(calculateExpectedFee(currentClass.monthly_fee, s.fee_type)));
+    setPayNote('');
+  };
+
+  const handleCardTypeChange = (type: FeeType) => {
+    setPayCardType(type);
+    setPayAmount(String(calculateExpectedFee(currentClass.monthly_fee, type)));
+  };
+
+  const handleConfirmPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payingStudent) return;
+    const amt = parseInt(payAmount, 10) || 0;
+    await onRecordPayment(
+      payingStudent.id,
+      payingStudent.class_id,
+      month,
+      amt,
+      payCardType,
+      payNote.trim()
+    );
+    setPayingStudent(null);
+  };
+
+  const handleUndoPayment = async (s: Student) => {
+    if (window.confirm(`Undo ${formatMonthEnglish(month)} payment for ${s.name}?`)) {
+      await onRemovePayment(s.id, month);
+    }
+  };
+
+  const handleSendReceipt = (s: Student, rec: PaymentRecord) => {
+    const msg = buildPaymentReceiptMessage(
+      s,
+      currentClass,
+      month,
+      rec.amount,
+      rec.card_type,
+      rec.paid_at
+    );
+    openWhatsApp(s.parent_whatsapp, msg);
+  };
+
+  const handleSendReminder = (s: Student) => {
+    const expected = calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
+    const msg = buildFeeReminderMessage(s, currentClass, month, expected);
+    openWhatsApp(s.parent_whatsapp, msg);
+  };
+
+  return (
+    <div className="space-y-4">
+      <ClassSelector
+        classes={classes}
+        selectedTown={selectedTown}
+        onSelectTown={onSelectTown}
+        selectedClassId={selectedClassId}
+        onSelectClassId={onSelectClassId}
+        studentCounts={studentCounts}
+      />
+
+      {/* Month Picker */}
+      <div className="bg-white rounded-2xl border border-slate-200 px-3 py-2.5 flex items-center justify-between shadow-xs">
+        <button
+          type="button"
+          onClick={() => setMonth((m) => shiftMonth(m, -1))}
+          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <div className="text-center">
+          <div className="text-sm font-bold text-slate-900">{formatMonthEnglish(month)}</div>
+          <div className="text-[11px] text-slate-500">
+            {stats.paidCount} / {stats.total} settled
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMonth((m) => shiftMonth(m, 1))}
+          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Collection Summary */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="bg-emerald-50 border border-emerald-200/70 rounded-2xl p-3.5">
+          <div className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">
+            Collected
+          </div>
+          <div className="text-lg font-extrabold text-emerald-800 mt-0.5">
+            Rs. {stats.collected.toLocaleString()}
+          </div>
+        </div>
+        <div className="bg-amber-50 border border-amber-200/70 rounded-2xl p-3.5">
+          <div className="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">
+            Pending
+          </div>
+          <div className="text-lg font-extrabold text-amber-800 mt-0.5">
+            Rs. {stats.pending.toLocaleString()}
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Pills */}
+      <div className="flex gap-1.5 bg-slate-200/70 p-1 rounded-xl">
+        {(
+          [
+            { key: 'all', label: `All (${classStudents.length})` },
+            { key: 'unpaid', label: `Unpaid (${stats.total - stats.paidCount})` },
+            { key: 'paid', label: `Paid (${stats.paidCount})` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setFilter(tab.key)}
+            className={`flex-1 py-2 rounded-lg text-xs font-semibold transition ${
+              filter === tab.key ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Payment List */}
+      {visibleStudents.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+          <Wallet className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+          <p className="text-sm font-semibold text-slate-700">No students in this list</p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {visibleStudents.map((s) => {
+            const rec = paymentByStudent.get(s.id);
+            const isFree = s.fee_type === 'free';
+            const expected = calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
+
+            return (
+              <div
+                key={s.id}
+                className={`rounded-2xl border p-3.5 shadow-xs ${
+                  rec || isFree
+                    ? 'bg-emerald-50/50 border-emerald-200'
+                    : 'bg-white border-slate-200/80'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-slate-900 text-sm truncate">{s.name}</span>
+                      {s.fee_type === 'half' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          Half Card
+                        </span>
+                      )}
+                      {isFree && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
+                          Free Card
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-1">
+                      <span className="font-mono text-slate-600">{s.student_code}</span>
+                      {' · '}
+                      {rec ? (
+                        <span className="text-emerald-700 font-semibold">
+                          Paid Rs. {rec.amount.toLocaleString()} on {rec.paid_at}
+                        </span>
+                      ) : isFree ? (
+                        <span className="text-purple-700 font-semibold">Exempt (Free Card)</span>
+                      ) : (
+                        <span className="text-red-600 font-semibold">
+                          Due: Rs. {expected.toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {rec ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                  ) : null}
+                </div>
+
+                {/* Action Row */}
+                <div className="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center gap-2">
+                  {rec ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleSendReceipt(s, rec)}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold active:scale-95 transition"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>WhatsApp Receipt</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleUndoPayment(s)}
+                        className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold flex items-center gap-1"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Undo</span>
+                      </button>
+                    </>
+                  ) : isFree ? (
+                    <span className="text-xs text-purple-700 font-medium">
+                      No payment required for Free Card
+                    </span>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openPayModal(s)}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold active:scale-95 transition"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>Mark Paid</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSendReminder(s)}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold active:scale-95 transition"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>Fee Reminder</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Record Payment Modal */}
+      {payingStudent && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden safe-bottom">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+              <div>
+                <h3 className="font-bold text-slate-900">Record Fee Payment</h3>
+                <p className="text-xs text-slate-500">
+                  {payingStudent.name} · {formatMonthEnglish(month)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPayingStudent(null)}
+                className="p-2 rounded-full bg-slate-100 text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmPayment} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Card Type
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { value: 'full', label: 'Full Fee' },
+                      { value: 'half', label: 'Half Card' },
+                      { value: 'free', label: 'Free Card' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => handleCardTypeChange(opt.value)}
+                      className={`py-2.5 rounded-xl border text-xs font-semibold transition ${
+                        payCardType === opt.value
+                          ? 'bg-blue-600 border-blue-600 text-white'
+                          : 'bg-white border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Amount (Rs.)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-lg font-bold text-slate-900 outline-none focus:bg-white focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Note (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={payNote}
+                  onChange={(e) => setPayNote(e.target.value)}
+                  placeholder="e.g., Paid via bank transfer"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none focus:bg-white focus:border-blue-500"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md transition"
+              >
+                Confirm Payment (Rs. {(parseInt(payAmount, 10) || 0).toLocaleString()})
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
