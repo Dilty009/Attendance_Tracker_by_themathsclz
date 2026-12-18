@@ -81,10 +81,10 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-app flex flex-col max-w-lg mx-auto shadow-xl shadow-slate-200/60 dark:shadow-none">
+    <div className="min-h-screen bg-app flex flex-col max-w-lg md:max-w-none mx-auto shadow-xl shadow-slate-200/60 md:shadow-none dark:shadow-none">
       {/* Sticky Header: black brand bar with logo + red accent line */}
       <header className="sticky top-0 z-30 bg-neutral-950 text-white safe-top shadow-lg shadow-black/20">
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center justify-between gap-3 px-4 md:px-6 py-3">
           <div className="flex items-center gap-3 min-w-0">
             <img src="/logo-white.png" alt="The Maths Class logo" className="h-10 w-auto shrink-0" />
             <div className="min-w-0">
@@ -115,9 +115,34 @@ export function App() {
         <div className="h-[3px] bg-gradient-to-r from-[#c8102e] via-[#e11d48] to-[#c8102e]" />
       </header>
 
+      <div className="flex-1 md:flex">
+      {/* Side navigation (iPad / larger screens) */}
+      <aside className="hidden md:flex md:flex-col md:sticky md:top-[67px] md:self-start md:h-[calc(100dvh-67px)] md:w-24 lg:w-60 shrink-0 border-r border-slate-200 bg-surface px-3 py-5 gap-1.5">
+        {navItems.map((item) => {
+          const active = activeTab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setActiveTab(item.key)}
+              aria-current={active ? 'page' : undefined}
+              className={`flex flex-col lg:flex-row items-center gap-1 lg:gap-3 px-2 lg:px-4 py-3 rounded-2xl text-[11px] lg:text-sm font-bold transition active:scale-95 ${
+                active
+                  ? 'bg-red-50 text-red-700'
+                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </aside>
+
+      <div className="flex-1 min-w-0">
       {/* Error Toast */}
       {store.error && (
-        <div className="mx-4 mt-3 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-2">
+        <div className="mx-4 md:mx-auto md:max-w-5xl mt-3 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-2">
           <span>{store.error}</span>
           <button
             type="button"
@@ -130,7 +155,7 @@ export function App() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 px-4 pt-4 pb-28">
+      <main className="flex-1 px-4 md:px-8 pt-4 md:pt-6 pb-28 md:pb-10 md:max-w-5xl md:mx-auto">
         {store.loading ? (
           <div className="py-20 flex flex-col items-center gap-3 text-sm font-semibold text-slate-500">
             <span className="h-8 w-8 rounded-full border-[3px] border-slate-200 border-t-red-600 animate-spin" />
@@ -196,9 +221,11 @@ export function App() {
           </>
         )}
       </main>
+      </div>
+      </div>
 
       {/* Fixed Bottom Tab Bar (iPhone-friendly) */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 max-w-lg mx-auto bg-surface/95 backdrop-blur-md border-t border-slate-200 safe-bottom">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 max-w-lg mx-auto bg-surface/95 backdrop-blur-md border-t border-slate-200 safe-bottom">
         <div className="grid grid-cols-4 gap-1 px-2 py-2">
           {navItems.map((item) => {
             const active = activeTab === item.key;

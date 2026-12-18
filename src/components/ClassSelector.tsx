@@ -30,7 +30,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
   return (
     <div className="space-y-2.5">
       {/* Town Segmented Control (iOS style) */}
-      <div className="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl">
+      <div className="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl md:max-w-md">
         {(['Ja-Ela', 'Welipillewa'] as Town[]).map((town) => {
           const active = selectedTown === town;
           return (
@@ -52,7 +52,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
       </div>
 
       {/* Horizontal Grade Pills */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+      <div className="flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible no-scrollbar pb-1">
         {townClasses.map((cls) => {
           const active = cls.id === selectedClassId;
           const isAL = cls.grade >= 12;

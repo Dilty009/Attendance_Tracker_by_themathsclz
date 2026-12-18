@@ -231,7 +231,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="grid gap-2.5 md:grid-cols-2">
           {classStudents.map((s) => {
             const rec = attendanceByStudent.get(s.id);
             const isPresent = rec?.status === 'present';

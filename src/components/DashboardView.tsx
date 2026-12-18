@@ -105,7 +105,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         <div className="relative overflow-hidden bg-[#111113] dark:bg-[#1c1c20] dark:border dark:border-white/10 text-white rounded-3xl p-5 shadow-lg shadow-black/10 col-span-2">
           {/* soft crimson glow */}
           <div className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-[#c8102e]/45 blur-3xl" />
@@ -192,7 +192,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <MapPin className="w-4 h-4 text-blue-600" />
           <h3 className="text-sm font-bold text-slate-800">Ja-Ela Classes (8)</h3>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
           {jaElaClasses.map((cls) => {
             const count = studentsByClass[cls.id] ?? 0;
             const isAL = cls.grade >= 12;
@@ -233,7 +233,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <MapPin className="w-4 h-4 text-slate-900" />
           <h3 className="text-sm font-bold text-slate-800">Welipillewa Classes (6)</h3>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
           {welipillewaClasses.map((cls) => {
             const count = studentsByClass[cls.id] ?? 0;
             return (

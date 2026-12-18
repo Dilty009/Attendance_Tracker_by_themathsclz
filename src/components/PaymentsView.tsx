@@ -195,7 +195,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
       </div>
 
       {/* Collection Summary */}
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 md:gap-4">
         <div className="bg-emerald-50 border border-emerald-200/70 rounded-2xl p-3.5">
           <div className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">
             Collected
@@ -243,7 +243,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           <p className="text-sm font-semibold text-slate-700">No students in this list</p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="grid gap-2.5 md:grid-cols-2">
           {visibleStudents.map((s) => {
             const rec = paymentByStudent.get(s.id);
             const isFree = s.fee_type === 'free';

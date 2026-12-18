@@ -239,7 +239,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="grid gap-2.5 md:grid-cols-2">
           {classStudents.map((s) => {
             const expected = calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
             return (
