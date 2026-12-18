@@ -382,7 +382,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       onClick={() => setFeeType(opt.value)}
                       className={`py-2.5 rounded-xl border text-xs font-semibold transition ${
                         feeType === opt.value
-                          ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
+                          ? 'bg-contrast border-contrast text-on-contrast shadow-xs'
                           : 'bg-surface border-slate-200 text-slate-700'
                       }`}
                     >

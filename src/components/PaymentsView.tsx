@@ -302,7 +302,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSendReceipt(s, rec)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold active:scale-95 transition"
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-contrast text-on-contrast text-xs font-semibold active:scale-95 transition"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>WhatsApp Receipt</span>
@@ -333,7 +333,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSendReminder(s)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold active:scale-95 transition"
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-surface hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold active:scale-95 transition"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>Fee Reminder</span>
@@ -386,7 +386,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                       onClick={() => handleCardTypeChange(opt.value)}
                       className={`py-2.5 rounded-xl border text-xs font-semibold transition ${
                         payCardType === opt.value
-                          ? 'bg-blue-600 border-blue-600 text-white'
+                          ? 'bg-contrast border-contrast text-on-contrast'
                           : 'bg-surface border-slate-200 text-slate-700'
                       }`}
                     >
@@ -425,7 +425,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md transition"
+                className="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm shadow-md transition"
               >
                 Confirm Payment (Rs. {(parseInt(payAmount, 10) || 0).toLocaleString()})
               </button>

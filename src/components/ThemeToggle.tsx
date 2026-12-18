@@ -24,7 +24,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ theme, onToggle, class
       <Sun className="absolute left-2 h-4 w-4 text-white/60" />
       <Moon className="absolute right-2 h-4 w-4 text-white/60" />
       <span
-        className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white shadow-md transition-transform duration-200 ${
+        className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white text-neutral-950 shadow-md transition-transform duration-200 ${
           isDark ? 'translate-x-8' : 'translate-x-0'
         }`}
       >

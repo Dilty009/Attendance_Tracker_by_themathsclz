@@ -209,7 +209,7 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
           <button
             type="button"
             onClick={handleShare}
-            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition"
+            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm shadow-sm transition"
           >
             <Share2 className="w-4 h-4" />
             <span>Share QR</span>

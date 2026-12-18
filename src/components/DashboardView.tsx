@@ -106,19 +106,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3">
-        <div className="bg-gradient-to-br from-[#dc2626] via-[#991b1b] to-neutral-950 text-white rounded-3xl p-4 shadow-md shadow-red-600/20 col-span-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-white/80 uppercase tracking-wider">
-              {formatMonthEnglish(currentMonth)} Fees Collected
+        <div className="relative overflow-hidden bg-[#111113] dark:bg-[#1c1c20] dark:border dark:border-white/10 text-white rounded-3xl p-5 shadow-lg shadow-black/10 col-span-2">
+          {/* soft crimson glow */}
+          <div className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-[#c8102e]/45 blur-3xl" />
+          <div className="relative flex items-center justify-between">
+            <span className="text-[11px] font-bold text-white/60 uppercase tracking-[0.14em]">
+              {formatMonthEnglish(currentMonth)} · Fees Collected
             </span>
-            <Wallet className="w-5 h-5 text-white/70" />
+            <span className="h-8 w-8 rounded-xl bg-white/10 flex items-center justify-center">
+              <Wallet className="w-4 h-4 text-white" />
+            </span>
           </div>
-          <div className="text-3xl font-extrabold mt-1.5">
-            Rs. {stats.collected.toLocaleString()}
+          <div className="relative text-[34px] leading-none font-extrabold mt-3 tracking-tight">
+            <span className="text-[#f05a72] text-xl font-bold mr-1">Rs.</span>
+            {stats.collected.toLocaleString()}
           </div>
-          <div className="text-xs text-white/80 mt-1.5 flex items-center justify-between">
-            <span>Pending: Rs. {stats.pending.toLocaleString()}</span>
-            <span>{stats.unpaidCount} unpaid</span>
+          <div className="relative mt-4 pt-3 border-t border-white/10 text-xs text-white/70 flex items-center justify-between">
+            <span>
+              Pending <span className="font-bold text-white">Rs. {stats.pending.toLocaleString()}</span>
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-[#c8102e] text-white font-bold text-[11px]">
+              {stats.unpaidCount} unpaid
+            </span>
           </div>
         </div>
 

@@ -112,7 +112,7 @@ export function App() {
             )}
           </div>
         </div>
-        <div className="h-1 bg-gradient-to-r from-red-700 via-red-600 to-red-500" />
+        <div className="h-[3px] bg-gradient-to-r from-[#c8102e] via-[#e11d48] to-[#c8102e]" />
       </header>
 
       {/* Error Toast */}
@@ -210,12 +210,13 @@ export function App() {
                 aria-current={active ? 'page' : undefined}
                 className={`flex flex-col items-center justify-center min-h-[52px] rounded-2xl transition active:scale-95 ${
                   active
-                    ? 'bg-red-600 text-white shadow-md shadow-red-600/25'
+                    ? 'bg-red-50 text-red-700'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 {item.icon}
                 <span className="text-[11px] font-bold mt-0.5">{item.label}</span>
+                {active && <span className="mt-0.5 h-1 w-1 rounded-full bg-red-600" />}
               </button>
             );
           })}

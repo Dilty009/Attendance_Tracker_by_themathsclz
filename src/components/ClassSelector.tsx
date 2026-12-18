@@ -40,7 +40,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
               onClick={() => handleTownChange(town)}
               className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-semibold transition ${
                 active
-                  ? 'bg-surface text-blue-700 shadow-sm'
+                  ? 'bg-surface text-red-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -65,8 +65,8 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
               className={`shrink-0 px-3.5 py-2 rounded-2xl border text-left transition active:scale-95 ${
                 active
                   ? isAL
-                    ? 'bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                    : 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-600/20'
+                    ? 'bg-contrast border-contrast text-on-contrast shadow-md shadow-black/15'
+                    : 'bg-contrast border-contrast text-on-contrast shadow-md shadow-black/15'
                   : 'bg-surface border-slate-200 text-slate-700 hover:border-slate-300'
               }`}
             >
@@ -75,7 +75,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
                 {count > 0 && (
                   <span
                     className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                      active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                      active ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-600'
                     }`}
                   >
                     {count}
@@ -84,7 +84,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
               </div>
               <div
                 className={`text-[10px] font-medium ${
-                  active ? 'text-white/80' : isAL ? 'text-indigo-700' : 'text-slate-400'
+                  active ? 'opacity-70' : isAL ? 'text-red-600' : 'text-slate-400'
                 }`}
               >
                 {isAL ? 'Combined Maths' : 'Maths'}

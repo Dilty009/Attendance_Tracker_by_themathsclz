@@ -182,7 +182,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         <button
           type="button"
           onClick={() => setScannerOpen(true)}
-          className="px-4 py-2.5 rounded-2xl bg-neutral-950 dark:bg-red-600 active:scale-95 text-white font-bold text-sm shadow-md shadow-black/20 flex items-center gap-2 shrink-0 transition"
+          className="px-4 py-2.5 rounded-2xl bg-contrast text-on-contrast active:scale-95 font-bold text-sm shadow-md shadow-black/15 flex items-center gap-2 shrink-0 transition"
         >
           <QrCode className="w-5 h-5" />
           <span>Scan QR</span>
