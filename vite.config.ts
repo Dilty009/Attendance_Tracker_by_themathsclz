@@ -9,15 +9,15 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+      includeAssets: ['favicon.png', 'logo-white.png', 'logo-black.png', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'Maths Class Tracker',
-        short_name: 'ClassTrack',
+        name: 'The Maths Class Tracker',
+        short_name: 'TMC Tracker',
         description: 'Weekly Attendance & Monthly Fee Tracker for Mathematics & Combined Mathematics Classes',
-        theme_color: '#1e3a8a',
-        background_color: '#f8fafc',
+        theme_color: '#0a0a0a',
+        background_color: '#0a0a0a',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any',
         scope: '/',
         start_url: '/',
         icons: [

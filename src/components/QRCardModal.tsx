@@ -3,6 +3,32 @@ import QRCode from 'qrcode';
 import { Download, Share2, X } from 'lucide-react';
 import { ClassGroup, Student } from '../types';
 
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 interface QRCardModalProps {
   student: Student;
   classGroup: ClassGroup;
@@ -26,63 +52,89 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
       canvas.width = width;
       canvas.height = height;
 
+      const font = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      const RED = '#dc2626';
+      const BLACK = '#0a0a0a';
+
       // White card background
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, width, height);
 
-      // Top header banner
-      const grad = ctx.createLinearGradient(0, 0, width, 180);
-      grad.addColorStop(0, classGroup.grade >= 12 ? '#4338ca' : '#1d4ed8');
-      grad.addColorStop(1, '#1e3a8a');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, 180);
+      // Black brand header
+      ctx.fillStyle = BLACK;
+      ctx.fillRect(0, 0, width, 170);
+      // Red accent stripe
+      ctx.fillStyle = RED;
+      ctx.fillRect(0, 170, width, 10);
 
-      // Header text
+      // Logo (white version) on the header
+      const logo = await loadImage('/logo-white.png').catch(() => null);
+      if (cancelled) return;
+      const logoH = 110;
+      if (logo) {
+        const logoW = (logo.width / logo.height) * logoH;
+        ctx.drawImage(logo, 40, 30, logoW, logoH);
+      }
+
+      ctx.textAlign = 'left';
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 34px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('CLASS ATTENDANCE ID', width / 2, 76);
+      ctx.font = `800 40px ${font}`;
+      ctx.fillText('THE MATHS CLASS', 140, 84);
+      ctx.fillStyle = RED;
+      ctx.font = `700 24px ${font}`;
+      ctx.fillText('#themathsclz', 140, 122);
 
-      ctx.fillStyle = '#bfdbfe';
-      ctx.font = '600 24px system-ui, -apple-system, sans-serif';
+      // Class line
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#525252';
+      ctx.font = `600 24px ${font}`;
       ctx.fillText(
         `${classGroup.town} • Grade ${classGroup.grade} ${classGroup.subject}`,
         width / 2,
-        124
+        228
       );
 
       // Generate QR into offscreen canvas
       const qrCanvas = document.createElement('canvas');
       await QRCode.toCanvas(qrCanvas, student.student_code, {
-        width: 400,
-        margin: 2,
+        width: 360,
+        margin: 1,
         color: {
-          dark: '#0f172a',
+          dark: BLACK,
           light: '#ffffff',
         },
       });
 
       if (cancelled) return;
 
-      // Draw QR centered
-      ctx.drawImage(qrCanvas, (width - 400) / 2, 220, 400, 400);
+      // QR inside a thin red frame
+      const qrX = (width - 360) / 2;
+      const qrY = 256;
+      ctx.strokeStyle = RED;
+      ctx.lineWidth = 4;
+      roundRect(ctx, qrX - 16, qrY - 16, 392, 392, 24);
+      ctx.stroke();
+      ctx.drawImage(qrCanvas, qrX, qrY, 360, 360);
 
       // Student Name
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 36px system-ui, -apple-system, sans-serif';
-      ctx.fillText(student.name, width / 2, 680);
+      ctx.fillStyle = BLACK;
+      ctx.font = `800 38px ${font}`;
+      ctx.fillText(student.name, width / 2, 700, width - 60);
 
       // Student Code pill
-      ctx.fillStyle = '#eff6ff';
-      ctx.fillRect(width / 2 - 140, 706, 280, 56);
-      ctx.fillStyle = '#1d4ed8';
-      ctx.font = 'bold 30px ui-monospace, SFMono-Regular, monospace';
-      ctx.fillText(student.student_code, width / 2, 744);
+      ctx.fillStyle = '#fef2f2';
+      roundRect(ctx, width / 2 - 140, 722, 280, 52, 26);
+      ctx.fill();
+      ctx.fillStyle = RED;
+      ctx.font = `bold 28px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillText(student.student_code, width / 2, 758);
 
-      // Footer
-      ctx.fillStyle = '#64748b';
-      ctx.font = '500 20px system-ui, -apple-system, sans-serif';
-      ctx.fillText('Show this QR code when arriving at class', width / 2, 804);
+      // Black footer
+      ctx.fillStyle = BLACK;
+      ctx.fillRect(0, height - 48, width, 48);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `600 19px ${font}`;
+      ctx.fillText('CLASS ATTENDANCE ID  •  Show this QR when you arrive', width / 2, height - 17);
 
       setDataUrl(canvas.toDataURL('image/png'));
     };
@@ -122,8 +174,8 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div>
             <h3 className="font-bold text-slate-900">Student QR ID Card</h3>
@@ -145,7 +197,7 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
           />
         </div>
 
-        <div className="p-4 grid grid-cols-2 gap-2.5 bg-white border-t border-slate-100">
+        <div className="p-4 grid grid-cols-2 gap-2.5 bg-surface border-t border-slate-100">
           <button
             type="button"
             onClick={handleDownload}
@@ -157,7 +209,7 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
           <button
             type="button"
             onClick={handleShare}
-            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition"
+            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm shadow-sm transition"
           >
             <Share2 className="w-4 h-4" />
             <span>Share QR</span>

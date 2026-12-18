@@ -164,7 +164,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
       {/* Date Picker + QR Scanner Trigger */}
       <div className="flex gap-2.5">
-        <div className="flex-1 bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 flex items-center gap-2.5 shadow-xs">
+        <div className="flex-1 bg-surface rounded-2xl border border-slate-200 px-3.5 py-2.5 flex items-center gap-2.5 shadow-xs">
           <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -182,7 +182,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         <button
           type="button"
           onClick={() => setScannerOpen(true)}
-          className="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold text-sm shadow-md shadow-indigo-600/25 flex items-center gap-2 shrink-0 transition"
+          className="px-4 py-2.5 rounded-2xl bg-contrast text-on-contrast active:scale-95 font-bold text-sm shadow-md shadow-black/15 flex items-center gap-2 shrink-0 transition"
         >
           <QrCode className="w-5 h-5" />
           <span>Scan QR</span>
@@ -223,7 +223,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
       {/* Student Checklist */}
       {classStudents.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+        <div className="bg-surface rounded-2xl border border-dashed border-slate-300 p-8 text-center">
           <UserCheck className="w-10 h-10 text-slate-300 mx-auto mb-2" />
           <p className="text-sm font-semibold text-slate-700">No students in this class</p>
           <p className="text-xs text-slate-500 mt-1">
@@ -231,7 +231,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="grid gap-2.5 md:grid-cols-2">
           {classStudents.map((s) => {
             const rec = attendanceByStudent.get(s.id);
             const isPresent = rec?.status === 'present';
@@ -247,7 +247,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                     ? 'bg-emerald-50/70 border-emerald-300'
                     : isAbsent
                       ? 'bg-red-50/60 border-red-200'
-                      : 'bg-white border-slate-200/80'
+                      : 'bg-surface border-slate-200/80'
                 }`}
               >
                 <div className="flex items-center gap-3">

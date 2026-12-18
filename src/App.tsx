@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   CalendarCheck,
-  GraduationCap,
   LayoutDashboard,
   LogOut,
   Users,
@@ -12,7 +11,9 @@ import { DashboardView } from './components/DashboardView';
 import { LoginScreen } from './components/LoginScreen';
 import { PaymentsView } from './components/PaymentsView';
 import { StudentsView } from './components/StudentsView';
+import { ThemeToggle } from './components/ThemeToggle';
 import { useClassStore } from './hooks/useClassStore';
+import { useTheme } from './hooks/useTheme';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { TabKey, Town } from './types';
 
@@ -22,6 +23,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [selectedTown, setSelectedTown] = useState<Town>('Ja-Ela');
   const [selectedClassId, setSelectedClassId] = useState<string>('ja-ela-g10');
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -53,14 +55,22 @@ export function App() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-app">
+        <img src="/logo-black.png" alt="" className="h-14 w-auto animate-pulse dark:hidden" />
+        <img src="/logo-white.png" alt="" className="h-14 w-auto animate-pulse hidden dark:block" />
         <div className="text-sm font-semibold text-slate-500">Loading...</div>
       </div>
     );
   }
 
   if (isSupabaseConfigured && !isAuthenticated) {
-    return <LoginScreen onLoginSuccess={() => setIsAuthenticated(true)} />;
+    return (
+      <LoginScreen
+        onLoginSuccess={() => setIsAuthenticated(true)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+    );
   }
 
   const navItems: Array<{ key: TabKey; label: string; icon: React.ReactNode }> = [
@@ -71,38 +81,68 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col max-w-lg mx-auto shadow-xl shadow-slate-200/60">
-      {/* Sticky iOS-style Header */}
-      <header className="sticky top-0 z-30 bg-gradient-to-r from-blue-900 to-indigo-900 text-white px-4 py-3.5 safe-top shadow-md">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
-              <GraduationCap className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold leading-tight">Maths Class Tracker</h1>
-              <p className="text-[11px] text-blue-200 leading-tight">
-                Ja-Ela & Welipillewa
+    <div className="min-h-screen bg-app flex flex-col max-w-lg md:max-w-none mx-auto shadow-xl shadow-slate-200/60 md:shadow-none dark:shadow-none">
+      {/* Sticky Header: black brand bar with logo + red accent line */}
+      <header className="sticky top-0 z-30 bg-neutral-950 text-white safe-top shadow-lg shadow-black/20">
+        <div className="flex items-center justify-between gap-3 px-4 md:px-6 py-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img src="/logo-white.png" alt="The Maths Class logo" className="h-10 w-auto shrink-0" />
+            <div className="min-w-0">
+              <h1 className="text-[17px] font-extrabold leading-tight tracking-tight truncate">
+                The Maths Class
+              </h1>
+              <p className="text-[11px] font-medium leading-tight text-white/60 truncate">
+                <span className="text-red-500 font-semibold">#themathsclz</span> · Ja-Ela &amp; Welipillewa
               </p>
             </div>
           </div>
 
-          {isSupabaseConfigured && (
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Sign Out"
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            {isSupabaseConfigured && (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                title="Sign Out"
+                aria-label="Sign out"
+                className="h-9 w-9 flex items-center justify-center rounded-full border border-white/15 bg-white/10 hover:bg-white/20 text-white transition active:scale-95"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
+        <div className="h-[3px] bg-gradient-to-r from-[#c8102e] via-[#e11d48] to-[#c8102e]" />
       </header>
 
+      <div className="flex-1 md:flex">
+      {/* Side navigation (iPad / larger screens) */}
+      <aside className="hidden md:flex md:flex-col md:sticky md:top-[67px] md:self-start md:h-[calc(100dvh-67px)] md:w-24 lg:w-60 shrink-0 border-r border-slate-200 bg-surface px-3 py-5 gap-1.5">
+        {navItems.map((item) => {
+          const active = activeTab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setActiveTab(item.key)}
+              aria-current={active ? 'page' : undefined}
+              className={`flex flex-col lg:flex-row items-center gap-1 lg:gap-3 px-2 lg:px-4 py-3 rounded-2xl text-[11px] lg:text-sm font-bold transition active:scale-95 ${
+                active
+                  ? 'bg-red-50 text-red-700'
+                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </aside>
+
+      <div className="flex-1 min-w-0">
       {/* Error Toast */}
       {store.error && (
-        <div className="mx-4 mt-3 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-2">
+        <div className="mx-4 md:mx-auto md:max-w-5xl mt-3 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-2">
           <span>{store.error}</span>
           <button
             type="button"
@@ -115,9 +155,10 @@ export function App() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 px-4 pt-4 pb-24">
+      <main className="flex-1 px-4 md:px-8 pt-4 md:pt-6 pb-28 md:pb-10 md:max-w-5xl md:mx-auto">
         {store.loading ? (
-          <div className="py-16 text-center text-sm font-semibold text-slate-500">
+          <div className="py-20 flex flex-col items-center gap-3 text-sm font-semibold text-slate-500">
+            <span className="h-8 w-8 rounded-full border-[3px] border-slate-200 border-t-red-600 animate-spin" />
             Syncing class data...
           </div>
         ) : (
@@ -180,10 +221,12 @@ export function App() {
           </>
         )}
       </main>
+      </div>
+      </div>
 
       {/* Fixed Bottom Tab Bar (iPhone-friendly) */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 max-w-lg mx-auto bg-white/95 backdrop-blur-md border-t border-slate-200 safe-bottom">
-        <div className="grid grid-cols-4 px-2 py-1.5">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 max-w-lg mx-auto bg-surface/95 backdrop-blur-md border-t border-slate-200 safe-bottom">
+        <div className="grid grid-cols-4 gap-1 px-2 py-2">
           {navItems.map((item) => {
             const active = activeTab === item.key;
             return (
@@ -191,12 +234,16 @@ export function App() {
                 key={item.key}
                 type="button"
                 onClick={() => setActiveTab(item.key)}
-                className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition ${
-                  active ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'
+                aria-current={active ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center min-h-[52px] rounded-2xl transition active:scale-95 ${
+                  active
+                    ? 'bg-red-50 text-red-700'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <div className={active ? 'scale-105 transition' : ''}>{item.icon}</div>
-                <span className="text-[11px] font-semibold mt-0.5">{item.label}</span>
+                {item.icon}
+                <span className="text-[11px] font-bold mt-0.5">{item.label}</span>
+                {active && <span className="mt-0.5 h-1 w-1 rounded-full bg-red-600" />}
               </button>
             );
           })}

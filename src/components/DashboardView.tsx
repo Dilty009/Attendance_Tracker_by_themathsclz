@@ -105,24 +105,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-3xl p-4 shadow-md shadow-blue-600/20 col-span-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-blue-100 uppercase tracking-wider">
-              {formatMonthEnglish(currentMonth)} Fees Collected
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+        <div className="relative overflow-hidden bg-[#111113] dark:bg-[#1c1c20] dark:border dark:border-white/10 text-white rounded-3xl p-5 shadow-lg shadow-black/10 col-span-2">
+          {/* soft crimson glow */}
+          <div className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-[#c8102e]/45 blur-3xl" />
+          <div className="relative flex items-center justify-between">
+            <span className="text-[11px] font-bold text-white/60 uppercase tracking-[0.14em]">
+              {formatMonthEnglish(currentMonth)} · Fees Collected
             </span>
-            <Wallet className="w-5 h-5 text-blue-200" />
+            <span className="h-8 w-8 rounded-xl bg-white/10 flex items-center justify-center">
+              <Wallet className="w-4 h-4 text-white" />
+            </span>
           </div>
-          <div className="text-3xl font-extrabold mt-1.5">
-            Rs. {stats.collected.toLocaleString()}
+          <div className="relative text-[34px] leading-none font-extrabold mt-3 tracking-tight">
+            <span className="text-[#f05a72] text-xl font-bold mr-1">Rs.</span>
+            {stats.collected.toLocaleString()}
           </div>
-          <div className="text-xs text-blue-100 mt-1.5 flex items-center justify-between">
-            <span>Pending: Rs. {stats.pending.toLocaleString()}</span>
-            <span>{stats.unpaidCount} unpaid</span>
+          <div className="relative mt-4 pt-3 border-t border-white/10 text-xs text-white/70 flex items-center justify-between">
+            <span>
+              Pending <span className="font-bold text-white">Rs. {stats.pending.toLocaleString()}</span>
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-[#c8102e] text-white font-bold text-[11px]">
+              {stats.unpaidCount} unpaid
+            </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+        <div className="bg-surface rounded-2xl border border-slate-200/80 p-4 shadow-xs">
           <div className="flex items-center gap-2 text-slate-500">
             <Users className="w-4 h-4 text-blue-600" />
             <span className="text-xs font-semibold">Total Students</span>
@@ -133,7 +142,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-[11px] text-slate-400 mt-0.5">Across 14 classes</div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+        <div className="bg-surface rounded-2xl border border-slate-200/80 p-4 shadow-xs">
           <div className="flex items-center gap-2 text-slate-500">
             <CalendarCheck className="w-4 h-4 text-emerald-600" />
             <span className="text-xs font-semibold">Today Present</span>
@@ -169,7 +178,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={onLoadSamples}
-              className="flex-1 py-2.5 rounded-xl bg-white border border-blue-200 text-blue-700 text-xs font-semibold"
+              className="flex-1 py-2.5 rounded-xl bg-surface border border-blue-200 text-blue-700 text-xs font-semibold"
             >
               Load 6 Sample Students
             </button>
@@ -183,7 +192,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <MapPin className="w-4 h-4 text-blue-600" />
           <h3 className="text-sm font-bold text-slate-800">Ja-Ela Classes (8)</h3>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
           {jaElaClasses.map((cls) => {
             const count = studentsByClass[cls.id] ?? 0;
             const isAL = cls.grade >= 12;
@@ -192,7 +201,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 key={cls.id}
                 type="button"
                 onClick={() => onJumpToClass('Ja-Ela', cls.id, 'attendance')}
-                className={`text-left p-3 rounded-2xl border bg-white hover:border-blue-300 active:scale-[0.98] transition shadow-xs ${
+                className={`text-left p-3 rounded-2xl border bg-surface hover:border-blue-300 active:scale-[0.98] transition shadow-xs ${
                   isAL ? 'border-indigo-200/80' : 'border-slate-200/80'
                 }`}
               >
@@ -221,10 +230,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Town 2: Welipillewa */}
       <div className="space-y-2.5">
         <div className="flex items-center gap-1.5 px-1">
-          <MapPin className="w-4 h-4 text-emerald-600" />
+          <MapPin className="w-4 h-4 text-slate-900" />
           <h3 className="text-sm font-bold text-slate-800">Welipillewa Classes (6)</h3>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
           {welipillewaClasses.map((cls) => {
             const count = studentsByClass[cls.id] ?? 0;
             return (
@@ -232,14 +241,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 key={cls.id}
                 type="button"
                 onClick={() => onJumpToClass('Welipillewa', cls.id, 'attendance')}
-                className="text-left p-3 rounded-2xl border border-slate-200/80 bg-white hover:border-emerald-300 active:scale-[0.98] transition shadow-xs"
+                className="text-left p-3 rounded-2xl border border-slate-200/80 bg-surface hover:border-blue-300 active:scale-[0.98] transition shadow-xs"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-extrabold text-slate-900">Grade {cls.grade}</span>
                   <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
                 </div>
                 <div className="text-[11px] font-medium text-slate-500 mt-0.5">{cls.subject}</div>
-                <div className="text-[11px] font-semibold text-emerald-700 mt-1.5">
+                <div className="text-[11px] font-semibold text-blue-700 mt-1.5">
                   {count} {count === 1 ? 'student' : 'students'}
                 </div>
               </button>

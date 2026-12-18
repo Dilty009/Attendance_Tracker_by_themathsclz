@@ -30,7 +30,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
   return (
     <div className="space-y-2.5">
       {/* Town Segmented Control (iOS style) */}
-      <div className="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl">
+      <div className="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl md:max-w-md">
         {(['Ja-Ela', 'Welipillewa'] as Town[]).map((town) => {
           const active = selectedTown === town;
           return (
@@ -40,7 +40,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
               onClick={() => handleTownChange(town)}
               className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-semibold transition ${
                 active
-                  ? 'bg-white text-blue-700 shadow-sm'
+                  ? 'bg-surface text-red-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -52,7 +52,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
       </div>
 
       {/* Horizontal Grade Pills */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+      <div className="flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible no-scrollbar pb-1">
         {townClasses.map((cls) => {
           const active = cls.id === selectedClassId;
           const isAL = cls.grade >= 12;
@@ -65,9 +65,9 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
               className={`shrink-0 px-3.5 py-2 rounded-2xl border text-left transition active:scale-95 ${
                 active
                   ? isAL
-                    ? 'bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                    : 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-600/20'
-                  : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                    ? 'bg-contrast border-contrast text-on-contrast shadow-md shadow-black/15'
+                    : 'bg-contrast border-contrast text-on-contrast shadow-md shadow-black/15'
+                  : 'bg-surface border-slate-200 text-slate-700 hover:border-slate-300'
               }`}
             >
               <div className="flex items-center gap-1.5">
@@ -75,7 +75,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
                 {count > 0 && (
                   <span
                     className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                      active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                      active ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-600'
                     }`}
                   >
                     {count}
@@ -84,7 +84,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
               </div>
               <div
                 className={`text-[10px] font-medium ${
-                  active ? 'text-blue-100' : isAL ? 'text-indigo-600' : 'text-slate-400'
+                  active ? 'opacity-70' : isAL ? 'text-red-600' : 'text-slate-400'
                 }`}
               >
                 {isAL ? 'Combined Maths' : 'Maths'}

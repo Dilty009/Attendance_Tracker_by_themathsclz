@@ -186,7 +186,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       />
 
       {/* Class Summary Bar + Monthly Fee Setting */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 flex items-center justify-between shadow-xs">
+      <div className="bg-surface rounded-2xl border border-slate-200/80 p-3.5 flex items-center justify-between shadow-xs">
         <div>
           <div className="text-sm font-bold text-slate-900">
             {currentClass.town} • Grade {currentClass.grade} {currentClass.subject}
@@ -216,7 +216,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, code, phone..."
-            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none"
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-surface border border-slate-200 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none"
           />
         </div>
         <button
@@ -231,7 +231,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
       {/* Student Cards */}
       {classStudents.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+        <div className="bg-surface rounded-2xl border border-dashed border-slate-300 p-8 text-center">
           <UserPlus className="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
           <p className="text-sm font-semibold text-slate-700">No students in this class yet</p>
           <p className="text-xs text-slate-500 mt-1">
@@ -239,13 +239,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="grid gap-2.5 md:grid-cols-2">
           {classStudents.map((s) => {
             const expected = calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
             return (
               <div
                 key={s.id}
-                className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs flex items-center justify-between gap-3"
+                className="bg-surface rounded-2xl border border-slate-200/80 p-3.5 shadow-xs flex items-center justify-between gap-3"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -300,8 +300,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
       {/* Add / Edit Student Modal */}
       {showForm && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden safe-bottom">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-md bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden safe-bottom">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <h3 className="font-bold text-slate-900">
                 {editingStudent ? 'Edit Student' : 'Add New Student'}
@@ -327,7 +327,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g., Kasun Perera"
-                  className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-sm"
+                  className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-sm"
                 />
               </div>
 
@@ -338,7 +338,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 <select
                   value={formClassId}
                   onChange={(e) => setFormClassId(e.target.value)}
-                  className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-sm"
+                  className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-sm"
                 >
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -357,7 +357,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   value={whatsapp}
                   onChange={(e) => setWhatsapp(e.target.value)}
                   placeholder="0771234567"
-                  className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-sm"
+                  className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-sm"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
                   Used for 1-tap Sinhala WhatsApp absent alerts & payment receipts.
@@ -382,8 +382,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       onClick={() => setFeeType(opt.value)}
                       className={`py-2.5 rounded-xl border text-xs font-semibold transition ${
                         feeType === opt.value
-                          ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                          : 'bg-white border-slate-200 text-slate-700'
+                          ? 'bg-contrast border-contrast text-on-contrast shadow-xs'
+                          : 'bg-surface border-slate-200 text-slate-700'
                       }`}
                     >
                       {opt.label}
@@ -406,8 +406,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
       {/* Edit Class Monthly Fee Modal */}
       {editingFee && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-xs bg-white rounded-3xl shadow-2xl p-5">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-xs bg-surface rounded-3xl shadow-2xl p-5">
             <h3 className="font-bold text-slate-900">Edit Monthly Fee</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               {currentClass.town} • Grade {currentClass.grade} {currentClass.subject}

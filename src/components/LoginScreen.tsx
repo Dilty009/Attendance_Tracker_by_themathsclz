@@ -1,15 +1,20 @@
 import React, { useState } from 'react';
-import { GraduationCap, Lock, Mail } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { Theme } from '../hooks/useTheme';
+import { ThemeToggle } from './ThemeToggle';
 import { supabase } from '../lib/supabase';
 
 interface LoginScreenProps {
   onLoginSuccess: () => void;
+  theme: Theme;
+  onToggleTheme: () => void;
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess, theme, onToggleTheme }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -30,14 +35,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-blue-950 via-blue-900 to-slate-900 px-5 py-10 safe-top safe-bottom">
-      <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-7">
+    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-b from-neutral-950 via-neutral-900 to-red-950 px-5 py-10 safe-top safe-bottom">
+      <div className="absolute top-0 right-0 p-4 safe-top">
+        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+      </div>
+      <div className="w-full max-w-sm bg-surface rounded-3xl shadow-2xl overflow-hidden">
+        <div className="h-1.5 bg-gradient-to-r from-red-700 via-red-600 to-red-500" />
+        <div className="p-7">
         <div className="flex flex-col items-center text-center mb-7">
-          <div className="w-16 h-16 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 mb-4">
-            <GraduationCap className="w-9 h-9" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">Maths Class Tracker</h1>
-          <p className="text-sm text-slate-500 mt-1">Teacher Sign In</p>
+          <img src="/logo-black.png" alt="The Maths Class logo" className="h-20 w-auto mb-4 dark:hidden" />
+          <img src="/logo-white.png" alt="The Maths Class logo" className="h-20 w-auto mb-4 hidden dark:block" />
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">The Maths Class</h1>
+          <p className="text-sm font-semibold text-red-600 mt-0.5">#themathsclz</p>
+          <p className="text-sm text-slate-500 mt-2">Sign in to mark attendance &amp; fees</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -50,10 +60,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <input
                 type="email"
                 required
+                autoComplete="email"
+                inputMode="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="teacher@example.com"
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-sm"
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-base"
               />
             </div>
           </div>
@@ -65,13 +77,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-sm"
+                className="w-full pl-10 pr-12 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-base"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2.5 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 
@@ -89,6 +110,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+        </div>
       </div>
     </div>
   );
