@@ -171,7 +171,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
       />
 
       {/* Month Picker */}
-      <div className="bg-white rounded-2xl border border-slate-200 px-3 py-2.5 flex items-center justify-between shadow-xs">
+      <div className="bg-surface rounded-2xl border border-slate-200 px-3 py-2.5 flex items-center justify-between shadow-xs">
         <button
           type="button"
           onClick={() => setMonth((m) => shiftMonth(m, -1))}
@@ -228,7 +228,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
             type="button"
             onClick={() => setFilter(tab.key)}
             className={`flex-1 py-2 rounded-lg text-xs font-semibold transition ${
-              filter === tab.key ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              filter === tab.key ? 'bg-surface text-slate-900 shadow-xs' : 'text-slate-600'
             }`}
           >
             {tab.label}
@@ -238,7 +238,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
 
       {/* Payment List */}
       {visibleStudents.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+        <div className="bg-surface rounded-2xl border border-dashed border-slate-300 p-8 text-center">
           <Wallet className="w-10 h-10 text-slate-300 mx-auto mb-2" />
           <p className="text-sm font-semibold text-slate-700">No students in this list</p>
         </div>
@@ -255,7 +255,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                 className={`rounded-2xl border p-3.5 shadow-xs ${
                   rec || isFree
                     ? 'bg-emerald-50/50 border-emerald-200'
-                    : 'bg-white border-slate-200/80'
+                    : 'bg-surface border-slate-200/80'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -302,7 +302,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSendReceipt(s, rec)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold active:scale-95 transition"
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold active:scale-95 transition"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>WhatsApp Receipt</span>
@@ -325,7 +325,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openPayModal(s)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold active:scale-95 transition"
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold active:scale-95 transition"
                       >
                         <CreditCard className="w-3.5 h-3.5" />
                         <span>Mark Paid</span>
@@ -333,7 +333,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSendReminder(s)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold active:scale-95 transition"
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold active:scale-95 transition"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>Fee Reminder</span>
@@ -349,8 +349,8 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
 
       {/* Record Payment Modal */}
       {payingStudent && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden safe-bottom">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-md bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden safe-bottom">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <div>
                 <h3 className="font-bold text-slate-900">Record Fee Payment</h3>
@@ -387,7 +387,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                       className={`py-2.5 rounded-xl border text-xs font-semibold transition ${
                         payCardType === opt.value
                           ? 'bg-blue-600 border-blue-600 text-white'
-                          : 'bg-white border-slate-200 text-slate-700'
+                          : 'bg-surface border-slate-200 text-slate-700'
                       }`}
                     >
                       {opt.label}
@@ -406,7 +406,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                   required
                   value={payAmount}
                   onChange={(e) => setPayAmount(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-lg font-bold text-slate-900 outline-none focus:bg-white focus:border-blue-500"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-lg font-bold text-slate-900 outline-none focus:bg-surface focus:border-blue-500"
                 />
               </div>
 
@@ -419,7 +419,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                   value={payNote}
                   onChange={(e) => setPayNote(e.target.value)}
                   placeholder="e.g., Paid via bank transfer"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none focus:bg-white focus:border-blue-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none focus:bg-surface focus:border-blue-500"
                 />
               </div>
 

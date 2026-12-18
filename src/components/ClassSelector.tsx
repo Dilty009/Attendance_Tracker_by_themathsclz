@@ -40,7 +40,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
               onClick={() => handleTownChange(town)}
               className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-semibold transition ${
                 active
-                  ? 'bg-white text-blue-700 shadow-sm'
+                  ? 'bg-surface text-blue-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -67,7 +67,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
                   ? isAL
                     ? 'bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-600/20'
                     : 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-600/20'
-                  : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                  : 'bg-surface border-slate-200 text-slate-700 hover:border-slate-300'
               }`}
             >
               <div className="flex items-center gap-1.5">
@@ -84,7 +84,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
               </div>
               <div
                 className={`text-[10px] font-medium ${
-                  active ? 'text-blue-100' : isAL ? 'text-indigo-600' : 'text-slate-400'
+                  active ? 'text-white/80' : isAL ? 'text-indigo-700' : 'text-slate-400'
                 }`}
               >
                 {isAL ? 'Combined Maths' : 'Maths'}
