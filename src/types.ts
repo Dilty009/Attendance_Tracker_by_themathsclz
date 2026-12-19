@@ -1,4 +1,6 @@
-export type Town = 'Ja-Ela' | 'Welipillewa';
+/** 'Private' = the teacher's own individual & group classes (not at an institute). */
+export type Town = 'Ja-Ela' | 'Welipillewa' | 'Private';
+export type ClassKind = 'institute' | 'private';
 export type Subject = 'Mathematics' | 'Combined Mathematics';
 export type FeeType = 'full' | 'half' | 'free';
 export type AttendanceStatus = 'present' | 'absent';
@@ -13,6 +15,12 @@ export interface ClassGroup {
   subject_si: string;
   monthly_fee: number;
   day_of_week?: string;
+  /** 'private' classes are named freely and charged by the hour. */
+  kind?: ClassKind | null;
+  /** Display name for private classes, e.g. "Ayashi G11" or "GROUP CS - CM27". */
+  name?: string | null;
+  /** Private classes: fee per class day agreed with parents (Rs.). */
+  daily_fee?: number | null;
 }
 
 export interface Student {
@@ -34,6 +42,8 @@ export interface AttendanceRecord {
   status: AttendanceStatus;
   marked_via: MarkedVia;
   marked_at: string;
+  /** Private classes: fee for this day, when it differs from the class's daily fee. */
+  fee?: number | null;
 }
 
 export interface PaymentRecord {

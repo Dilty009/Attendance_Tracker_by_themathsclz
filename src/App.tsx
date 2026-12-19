@@ -14,6 +14,10 @@ import { StudentsView } from './components/StudentsView';
 import { ThemeToggle } from './components/ThemeToggle';
 import { useClassStore } from './hooks/useClassStore';
 import { useTheme } from './hooks/useTheme';
+import { useCalendarSchedule } from './hooks/useCalendarSchedule';
+import { CalendarSettingsModal } from './components/CalendarSettingsModal';
+import { PrivateClassModal } from './components/PrivateClassModal';
+import { ClassGroup } from './types';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { TabKey, Town } from './types';
 
@@ -40,6 +44,35 @@ export function App() {
   }, []);
 
   const store = useClassStore(isAuthenticated);
+  const schedule = useCalendarSchedule(store.classes);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  // Create / edit an Individual & Group class. linkTitle = calendar event to link it to.
+  const [classEditor, setClassEditor] = useState<
+    null | { classId?: string; presetName?: string; linkTitle?: string }
+  >(null);
+  const editingClass = classEditor?.classId
+    ? store.classes.find((c) => c.id === classEditor.classId)
+    : undefined;
+
+  const handleSaveClass = async (cls: ClassGroup): Promise<boolean> => {
+    if (editingClass) {
+      await store.updateClass(cls.id, {
+        name: cls.name,
+        subject: cls.subject,
+        subject_si: cls.subject_si,
+        daily_fee: cls.daily_fee,
+      });
+      return true;
+    }
+    const created = await store.addClass(cls);
+    if (!created) return false;
+    if (classEditor?.linkTitle) schedule.linkTitle(classEditor.linkTitle, created.id);
+    setSelectedTown('Private');
+    setSelectedClassId(created.id);
+    return true;
+  };
+
+  const openNewPrivateClass = () => setClassEditor({});
 
   const handleSignOut = async () => {
     if (supabase) {
@@ -47,7 +80,11 @@ export function App() {
     }
   };
 
+  // Set when the teacher opens a specific class from Home, so Attendance keeps it.
+  const [keepSelection, setKeepSelection] = useState(false);
+
   const handleJumpToClass = (town: Town, classId: string, tab: TabKey) => {
+    setKeepSelection(true);
     setSelectedTown(town);
     setSelectedClassId(classId);
     setActiveTab(tab);
@@ -92,7 +129,7 @@ export function App() {
                 The Maths Class
               </h1>
               <p className="text-[11px] font-medium leading-tight text-white/60 truncate">
-                <span className="text-red-500 font-semibold">#themathsclz</span> · Ja-Ela &amp; Welipillewa
+                <span className="text-red-500 font-semibold">#themathsclz</span> · Attendance Tracker
               </p>
             </div>
           </div>
@@ -124,7 +161,10 @@ export function App() {
             <button
               key={item.key}
               type="button"
-              onClick={() => setActiveTab(item.key)}
+              onClick={() => {
+                setKeepSelection(false);
+                setActiveTab(item.key);
+              }}
               aria-current={active ? 'page' : undefined}
               className={`flex flex-col lg:flex-row items-center gap-1 lg:gap-3 px-2 lg:px-4 py-3 rounded-2xl text-[11px] lg:text-sm font-bold transition active:scale-95 ${
                 active
@@ -171,6 +211,9 @@ export function App() {
                 payments={store.payments}
                 onJumpToClass={handleJumpToClass}
                 onLoadSamples={store.loadSampleStudents}
+                schedule={schedule}
+                onOpenCalendarSettings={() => setCalendarOpen(true)}
+                onAddPrivateClass={openNewPrivateClass}
               />
             )}
 
@@ -187,6 +230,10 @@ export function App() {
                 onMarkAttendance={store.markAttendance}
                 onClearAttendance={store.clearAttendance}
                 onRecordPayment={store.recordPayment}
+                schedule={schedule}
+                onOpenCalendarSettings={() => setCalendarOpen(true)}
+                onAddPrivateClass={openNewPrivateClass}
+                keepSelection={keepSelection}
               />
             )}
 
@@ -201,6 +248,8 @@ export function App() {
                 onSelectClassId={setSelectedClassId}
                 onRecordPayment={store.recordPayment}
                 onRemovePayment={store.removePayment}
+                attendance={store.attendance}
+                onAddPrivateClass={openNewPrivateClass}
               />
             )}
 
@@ -216,6 +265,8 @@ export function App() {
                 onUpdateStudent={store.updateStudent}
                 onDeleteStudent={store.deleteStudent}
                 onUpdateClassFee={store.updateClassFee}
+                onAddPrivateClass={openNewPrivateClass}
+                onEditClass={(classId) => setClassEditor({ classId })}
               />
             )}
           </>
@@ -223,6 +274,32 @@ export function App() {
       </main>
       </div>
       </div>
+
+      {calendarOpen && (
+        <CalendarSettingsModal
+          schedule={schedule}
+          classes={store.classes}
+          onClose={() => setCalendarOpen(false)}
+          onCreateClassFromTitle={(title) => setClassEditor({ presetName: title, linkTitle: title })}
+        />
+      )}
+
+      {classEditor && (
+        <PrivateClassModal
+          existing={editingClass}
+          presetName={classEditor.presetName}
+          onSave={handleSaveClass}
+          onDelete={async (cls) => {
+            await store.deleteClass(cls.id);
+            const fallback = store.classes.find((c) => c.id !== cls.id);
+            if (fallback) {
+              setSelectedTown(fallback.town);
+              setSelectedClassId(fallback.id);
+            }
+          }}
+          onClose={() => setClassEditor(null)}
+        />
+      )}
 
       {/* Fixed Bottom Tab Bar (iPhone-friendly) */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 max-w-lg mx-auto bg-surface/95 backdrop-blur-md border-t border-slate-200 safe-bottom">
@@ -233,7 +310,10 @@ export function App() {
               <button
                 key={item.key}
                 type="button"
-                onClick={() => setActiveTab(item.key)}
+                onClick={() => {
+                setKeepSelection(false);
+                setActiveTab(item.key);
+              }}
                 aria-current={active ? 'page' : undefined}
                 className={`flex flex-col items-center justify-center min-h-[52px] rounded-2xl transition active:scale-95 ${
                   active

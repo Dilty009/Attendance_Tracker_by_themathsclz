@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { Camera, CheckCircle2, CreditCard, Keyboard, X, AlertCircle } from 'lucide-react';
-import { calculateExpectedFee } from '../data/defaultClasses';
-import { ClassGroup, FeeType, PaymentRecord, Student } from '../types';
+import { classShortLabel, expectedFeeFor } from '../utils/classes';
+import { AttendanceRecord, ClassGroup, FeeType, PaymentRecord, Student } from '../types';
 
 interface QRScannerModalProps {
   students: Student[];
   classes: ClassGroup[];
   payments: PaymentRecord[];
+  attendance: AttendanceRecord[];
   selectedClassId: string;
   date: string;
   month: string;
@@ -48,6 +49,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
   students,
   classes,
   payments,
+  attendance,
   selectedClassId,
   date,
   month,
@@ -86,12 +88,12 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
     playBeep();
 
     const paidRecord = payments.find((p) => p.student_id === student.id && p.month === month);
-    const expectedFee = cls ? calculateExpectedFee(cls.monthly_fee, student.fee_type) : 0;
+    const expectedFee = cls ? expectedFeeFor(student, cls, month, attendance) : 0;
     const isPaid = Boolean(paidRecord) || student.fee_type === 'free';
 
     const classWarning =
       student.class_id !== selectedClassId && cls
-        ? ` (Enrolled in ${cls.town} Gr ${cls.grade})`
+        ? ` (Enrolled in ${classShortLabel(cls)})`
         : '';
 
     setFeedback({

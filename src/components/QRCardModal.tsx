@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Download, Share2, X } from 'lucide-react';
 import { ClassGroup, Student } from '../types';
+import { classDescriptorSi, classLongLabel } from '../utils/classes';
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -89,7 +90,7 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
       ctx.fillStyle = '#525252';
       ctx.font = `600 24px ${font}`;
       ctx.fillText(
-        `${classGroup.town} • Grade ${classGroup.grade} ${classGroup.subject}`,
+        classLongLabel(classGroup),
         width / 2,
         228
       );
@@ -162,7 +163,7 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           title: `${student.name} - Class QR Card`,
-          text: `${student.name} (${classGroup.town_si} ${classGroup.grade} ශ්‍රේණිය ${classGroup.subject_si}) - පන්ති පැමිණීමේ QR කාඩ්පත.`,
+          text: `${student.name} (${classDescriptorSi(classGroup)}) - පන්ති පැමිණීමේ QR කාඩ්පත.`,
           files: [file],
         });
         return;

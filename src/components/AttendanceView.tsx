@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Check,
@@ -9,7 +9,7 @@ import {
   UserX,
   X,
 } from 'lucide-react';
-import { calculateExpectedFee } from '../data/defaultClasses';
+import { expectedFeeFor, isPrivateClass } from '../utils/classes';
 import {
   AttendanceRecord,
   AttendanceStatus,
@@ -23,6 +23,9 @@ import {
 import { formatReadableDate, getTodayISO } from '../utils/dates';
 import { buildAbsentMessage, openWhatsApp } from '../utils/whatsapp';
 import { ClassSelector } from './ClassSelector';
+import { ScheduleStrip } from './ScheduleStrip';
+import { CalendarSchedule, pickCurrentSession } from '../hooks/useCalendarSchedule';
+import { CalendarSession } from '../lib/calendar';
 import { QRScannerModal } from './QRScannerModal';
 
 interface AttendanceViewProps {
@@ -39,7 +42,8 @@ interface AttendanceViewProps {
     classId: string,
     date: string,
     status: AttendanceStatus,
-    via?: MarkedVia
+    via?: MarkedVia,
+    fee?: number | null
   ) => Promise<void>;
   onClearAttendance: (studentId: string, date: string) => Promise<void>;
   onRecordPayment: (
@@ -49,7 +53,16 @@ interface AttendanceViewProps {
     amount: number,
     cardType: FeeType
   ) => Promise<void>;
+  schedule: CalendarSchedule;
+  onOpenCalendarSettings: () => void;
+  onAddPrivateClass: () => void;
+  /** True when the teacher opened a specific class (e.g. from Home), so don't auto-switch. */
+  keepSelection?: boolean;
 }
+
+// Remembered across tab switches, so the app only auto-opens a class once per
+// date and never undoes a class the teacher picked by hand.
+const lastAutoPick: { date: string | null } = { date: null };
 
 export const AttendanceView: React.FC<AttendanceViewProps> = ({
   classes,
@@ -63,9 +76,46 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   onMarkAttendance,
   onClearAttendance,
   onRecordPayment,
+  schedule,
+  onOpenCalendarSettings,
+  onAddPrivateClass,
+  keepSelection = false,
 }) => {
   const [date, setDate] = useState<string>(getTodayISO());
   const [scannerOpen, setScannerOpen] = useState(false);
+
+  // Classes on the chosen date, from the teacher's calendar
+  const daySessions = useMemo(() => schedule.sessionsOn(date), [schedule, date]);
+
+  const pickSession = (session: CalendarSession) => {
+    const cls = classes.find((c) => c.id === session.classId);
+    if (!cls) return;
+    onSelectTown(cls.town);
+    onSelectClassId(cls.id);
+  };
+
+  // Open the right class automatically: the one on now (or next) for today,
+  // the first one for other days. Runs once per date, and never overrides a
+  // class the teacher already chose that is on the timetable for that day.
+  useEffect(() => {
+    if (lastAutoPick.date === date || daySessions.length === 0) return;
+    const firstRun = lastAutoPick.date === null;
+    lastAutoPick.date = date;
+    const now = new Date();
+    const live = daySessions.find((s) => s.classId && s.start <= now && s.end >= now);
+    if (keepSelection && firstRun) return;
+    if (date === getTodayISO() && live) {
+      if (live.classId !== selectedClassId) pickSession(live);
+      return;
+    }
+    if (daySessions.some((s) => s.classId === selectedClassId)) return;
+    const target =
+      date === getTodayISO()
+        ? pickCurrentSession(daySessions)
+        : daySessions.find((s) => s.classId) ?? null;
+    if (target) pickSession(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, daySessions]);
 
   const currentMonth = date.slice(0, 7); // YYYY-MM
 
@@ -112,12 +162,52 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     return { present, absent, unmarked: classStudents.length - present - absent };
   }, [classStudents, attendanceByStudent]);
 
+  // ---- Day fee for Individual / Group classes ----
+  const isPrivate = isPrivateClass(currentClass);
+  const [feeOverride, setFeeOverride] = useState<Record<string, number>>({});
+  const [editingDayFee, setEditingDayFee] = useState(false);
+  const [dayFeeInput, setDayFeeInput] = useState('');
+
+  /** Fee for a class on the chosen date: a change made today, else what was saved, else the class fee. */
+  const dayFeeFor = (classId: string): number => {
+    const key = `${date}|${classId}`;
+    if (feeOverride[key] !== undefined) return feeOverride[key];
+    const saved = attendance.find(
+      (a) => a.class_id === classId && a.date === date && a.status === 'present' && a.fee != null
+    );
+    if (saved?.fee != null) return saved.fee;
+    return classes.find((c) => c.id === classId)?.daily_fee ?? 0;
+  };
+
+  const currentDayFee = currentClass ? dayFeeFor(currentClass.id) : 0;
+  const usualFee = currentClass?.daily_fee ?? 0;
+
+  /** Fee to save with a present mark, or undefined for institute classes. */
+  const feeForStudent = (s: Student): number | undefined => {
+    const cls = classes.find((c) => c.id === s.class_id);
+    return isPrivateClass(cls) ? dayFeeFor(s.class_id) : undefined;
+  };
+
+  const saveDayFee = async (value: number) => {
+    if (!currentClass) return;
+    const next = Math.max(0, Math.round(value));
+    setFeeOverride((prev) => ({ ...prev, [`${date}|${currentClass.id}`]: next }));
+    setEditingDayFee(false);
+    // Update students already marked present on this day.
+    for (const st of classStudents) {
+      const rec = attendanceByStudent.get(st.id);
+      if (rec?.status === 'present') {
+        await onMarkAttendance(st.id, st.class_id, date, 'present', rec.marked_via, next);
+      }
+    }
+  };
+
   const handleTogglePresent = async (s: Student) => {
     const rec = attendanceByStudent.get(s.id);
     if (rec?.status === 'present') {
       await onClearAttendance(s.id, date);
     } else {
-      await onMarkAttendance(s.id, s.class_id, date, 'present', 'tap');
+      await onMarkAttendance(s.id, s.class_id, date, 'present', 'tap', feeForStudent(s));
     }
   };
 
@@ -139,7 +229,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   };
 
   const handleQuickPay = async (s: Student) => {
-    const expected = calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
+    const expected = expectedFeeFor(s, currentClass, currentMonth, attendance);
     const confirmMsg = `Mark ${s.name} as PAID for ${currentMonth} (Rs. ${expected.toLocaleString()})?`;
     if (window.confirm(confirmMsg)) {
       await onRecordPayment(s.id, s.class_id, currentMonth, expected, s.fee_type);
@@ -151,8 +241,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     openWhatsApp(s.parent_whatsapp, msg);
   };
 
-  return (
-    <div className="space-y-4">
+  // Nothing to show yet in this section (e.g. no Individual & Group classes)
+  if (!classes.some((c) => c.town === selectedTown) || currentClass?.town !== selectedTown) {
+    return (
+      <div className="space-y-4">
       <ClassSelector
         classes={classes}
         selectedTown={selectedTown}
@@ -160,7 +252,14 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         selectedClassId={selectedClassId}
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
+        onAddPrivateClass={onAddPrivateClass}
       />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
 
       {/* Date Picker + QR Scanner Trigger */}
       <div className="flex gap-2.5">
@@ -188,6 +287,110 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           <span>Scan QR</span>
         </button>
       </div>
+
+      <ScheduleStrip
+        sessions={daySessions}
+        status={schedule.status}
+        isConnected={schedule.isConnected}
+        classes={classes}
+        students={students}
+        attendance={attendance}
+        date={date}
+        selectedClassId={selectedClassId}
+        onPick={pickSession}
+        onOpenSettings={onOpenCalendarSettings}
+      />
+
+      <ClassSelector
+        classes={classes}
+        selectedTown={selectedTown}
+        onSelectTown={onSelectTown}
+        selectedClassId={selectedClassId}
+        onSelectClassId={onSelectClassId}
+        studentCounts={studentCounts}
+        onAddPrivateClass={onAddPrivateClass}
+      />
+
+      {/* Fee for this day (Individual / Group classes are charged per class day) */}
+      {isPrivate && currentClass && (
+        <div className="bg-surface rounded-2xl border border-slate-200 px-4 py-3 shadow-xs">
+          {editingDayFee ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveDayFee(Number(dayFeeInput) || 0);
+              }}
+              className="flex items-center gap-2"
+            >
+              <div className="flex-1 min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Fee for {formatReadableDate(date)}
+                </div>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={100}
+                  autoFocus
+                  value={dayFeeInput}
+                  onChange={(e) => setDayFeeInput(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-base font-bold"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingDayFee(false)}
+                className="self-end px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="self-end px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold"
+              >
+                Save
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Fee for this day
+                </div>
+                <div className="text-lg font-extrabold text-slate-900 leading-tight">
+                  Rs. {currentDayFee.toLocaleString()}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {currentDayFee === usualFee
+                    ? 'Usual agreed fee'
+                    : `Changed for today · usual Rs. ${usualFee.toLocaleString()}`}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {currentDayFee !== usualFee && (
+                  <button
+                    type="button"
+                    onClick={() => saveDayFee(usualFee)}
+                    className="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold"
+                  >
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDayFeeInput(String(currentDayFee));
+                    setEditingDayFee(true);
+                  }}
+                  className="px-3 py-2 rounded-xl bg-red-50 text-red-700 text-xs font-bold"
+                >
+                  Change
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Live Attendance Summary Strip */}
       <div className="grid grid-cols-3 gap-2">
@@ -345,11 +548,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           students={students}
           classes={classes}
           payments={payments}
+          attendance={attendance}
           selectedClassId={selectedClassId}
           date={date}
           month={currentMonth}
           onMarkPresent={async (stu) => {
-            await onMarkAttendance(stu.id, stu.class_id, date, 'present', 'qr');
+            await onMarkAttendance(stu.id, stu.class_id, date, 'present', 'qr', feeForStudent(stu));
           }}
           onQuickPay={async (stu, cls, amount, cardType) => {
             await onRecordPayment(stu.id, cls.id, currentMonth, amount, cardType);
