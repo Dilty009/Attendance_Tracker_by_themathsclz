@@ -211,12 +211,42 @@ export function matchClass(
   if (manual === IGNORE) return null;
   if (manual && classes.some((c) => c.id === manual)) return manual;
 
+  // Private (individual / group) classes: the event title is the class name.
+  const norm = normaliseTitle(title);
+  const named = classes.find(
+    (c) => (c.kind === 'private' || c.town === 'Private') && c.name && normaliseTitle(c.name) === norm
+  );
+  if (named) return named.id;
+
+  // Group / individual events never auto-match an institute class.
+  if (/\b(group|individual|indiv|personal)\b/i.test(title)) return null;
+
   const text = `${title} ${location}`;
+
+  // "CM27" = Combined Maths, 2027 A/L batch -> SIP College (Ja-Ela) Grade 13 / 12
+  const cm = title.match(/\bcm\s*'?(\d{2})\b/i);
+  if (cm) {
+    const grade = alBatchToGrade(2000 + Number(cm[1]));
+    const al = classes.filter(
+      (c) => c.grade === grade && c.subject === 'Combined Mathematics' && c.kind !== 'private'
+    );
+    if (al.length === 1) return al[0].id;
+  }
+
   const grade = findGrade(title) ?? findGrade(location);
   if (!grade) return null;
   const town = findTown(text);
   const candidates = classes.filter((c) => c.grade === grade && (!town || c.town === town));
   return candidates.length === 1 ? candidates[0].id : null;
+}
+
+/**
+ * A/L exam year -> current grade. The 2027 batch is in Grade 13 from about
+ * September 2026 until their exam, and the 2028 batch is in Grade 12.
+ */
+export function alBatchToGrade(examYear: number, today = new Date()): number {
+  const schoolYear = today.getMonth() >= 8 ? today.getFullYear() + 1 : today.getFullYear();
+  return 13 - (examYear - schoolYear);
 }
 
 export function formatTime(d: Date): string {

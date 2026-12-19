@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { calculateExpectedFee } from '../data/defaultClasses';
+import { classLongLabel, isPrivateClass } from '../utils/classes';
 import { ClassGroup, FeeType, Student, Town } from '../types';
 import { ClassSelector } from './ClassSelector';
 import { QRCardModal } from './QRCardModal';
@@ -34,6 +35,8 @@ interface StudentsViewProps {
   ) => Promise<void>;
   onDeleteStudent: (studentId: string) => Promise<void>;
   onUpdateClassFee: (classId: string, monthlyFee: number) => Promise<void>;
+  onAddPrivateClass: () => void;
+  onEditClass: (classId: string) => void;
 }
 
 export const StudentsView: React.FC<StudentsViewProps> = ({
@@ -47,6 +50,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onUpdateStudent,
   onDeleteStudent,
   onUpdateClassFee,
+  onAddPrivateClass,
+  onEditClass,
 }) => {
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -139,6 +144,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   };
 
   const openFeeEditor = () => {
+    if (isPrivateClass(currentClass)) {
+      onEditClass(currentClass.id);
+      return;
+    }
     setFeeInput(String(currentClass.monthly_fee));
     setEditingFee(true);
   };
@@ -174,6 +183,23 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     );
   };
 
+  // Nothing to show yet in this section (e.g. no Individual & Group classes)
+  if (!classes.some((c) => c.town === selectedTown) || currentClass?.town !== selectedTown) {
+    return (
+      <div className="space-y-4">
+      <ClassSelector
+        classes={classes}
+        selectedTown={selectedTown}
+        onSelectTown={onSelectTown}
+        selectedClassId={selectedClassId}
+        onSelectClassId={onSelectClassId}
+        studentCounts={studentCounts}
+        onAddPrivateClass={onAddPrivateClass}
+      />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <ClassSelector
@@ -183,16 +209,31 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         selectedClassId={selectedClassId}
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
+        onAddPrivateClass={onAddPrivateClass}
       />
 
       {/* Class Summary Bar + Monthly Fee Setting */}
       <div className="bg-surface rounded-2xl border border-slate-200/80 p-3.5 flex items-center justify-between shadow-xs">
         <div>
           <div className="text-sm font-bold text-slate-900">
-            {currentClass.town} • Grade {currentClass.grade} {currentClass.subject}
+            {classLongLabel(currentClass)}
           </div>
           <div className="text-xs text-slate-500 mt-0.5">
-            Monthly Fee: <span className="font-semibold text-slate-800">Rs. {currentClass.monthly_fee.toLocaleString()}</span>
+            {isPrivateClass(currentClass) ? (
+              <>
+                Hourly:{' '}
+                <span className="font-semibold text-slate-800">
+                  Rs. {(currentClass.hourly_rate ?? 0).toLocaleString()}/hr
+                </span>
+              </>
+            ) : (
+              <>
+                Monthly Fee:{' '}
+                <span className="font-semibold text-slate-800">
+                  Rs. {currentClass.monthly_fee.toLocaleString()}
+                </span>
+              </>
+            )}
             {' · '}
             {studentCounts[currentClass.id] ?? 0} students
           </div>
@@ -203,7 +244,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           className="flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-xl transition"
         >
           <Settings2 className="w-3.5 h-3.5" />
-          <span>Edit Fee</span>
+          <span>{isPrivateClass(currentClass) ? 'Edit Class' : 'Edit Fee'}</span>
         </button>
       </div>
 
@@ -241,7 +282,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       ) : (
         <div className="grid gap-2.5 md:grid-cols-2">
           {classStudents.map((s) => {
-            const expected = calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
+            const priv = isPrivateClass(currentClass);
+            const expected = calculateExpectedFee(
+              priv ? currentClass.hourly_rate ?? 0 : currentClass.monthly_fee,
+              s.fee_type
+            );
             return (
               <div
                 key={s.id}
@@ -256,7 +301,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <span className="font-mono font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
                       {s.student_code}
                     </span>
-                    <span>Rs. {expected.toLocaleString()}/mo</span>
+                    <span>Rs. {expected.toLocaleString()}/{priv ? 'hr' : 'mo'}</span>
                     {s.parent_whatsapp && (
                       <span className="flex items-center gap-1 text-slate-500">
                         <Phone className="w-3 h-3" />
@@ -342,7 +387,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 >
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.town} — Grade {c.grade} {c.subject} (Rs. {c.monthly_fee})
+                      {classLongLabel(c)}
+                      {isPrivateClass(c) ? ` (Rs. ${c.hourly_rate ?? 0}/hr)` : ` (Rs. ${c.monthly_fee})`}
                     </option>
                   ))}
                 </select>
@@ -410,7 +456,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           <div className="w-full max-w-xs bg-surface rounded-3xl shadow-2xl p-5">
             <h3 className="font-bold text-slate-900">Edit Monthly Fee</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              {currentClass.town} • Grade {currentClass.grade} {currentClass.subject}
+              {classLongLabel(currentClass)}
             </p>
             <form onSubmit={saveClassFee} className="mt-4 space-y-4">
               <div>

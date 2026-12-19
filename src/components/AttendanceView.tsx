@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Check,
@@ -9,7 +9,7 @@ import {
   UserX,
   X,
 } from 'lucide-react';
-import { calculateExpectedFee } from '../data/defaultClasses';
+import { expectedFeeFor, formatHours, isPrivateClass } from '../utils/classes';
 import {
   AttendanceRecord,
   AttendanceStatus,
@@ -42,7 +42,8 @@ interface AttendanceViewProps {
     classId: string,
     date: string,
     status: AttendanceStatus,
-    via?: MarkedVia
+    via?: MarkedVia,
+    hours?: number | null
   ) => Promise<void>;
   onClearAttendance: (studentId: string, date: string) => Promise<void>;
   onRecordPayment: (
@@ -54,7 +55,14 @@ interface AttendanceViewProps {
   ) => Promise<void>;
   schedule: CalendarSchedule;
   onOpenCalendarSettings: () => void;
+  onAddPrivateClass: () => void;
+  /** True when the teacher opened a specific class (e.g. from Home), so don't auto-switch. */
+  keepSelection?: boolean;
 }
+
+// Remembered across tab switches, so the app only auto-opens a class once per
+// date and never undoes a class the teacher picked by hand.
+const lastAutoPick: { date: string | null } = { date: null };
 
 export const AttendanceView: React.FC<AttendanceViewProps> = ({
   classes,
@@ -70,6 +78,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   onRecordPayment,
   schedule,
   onOpenCalendarSettings,
+  onAddPrivateClass,
+  keepSelection = false,
 }) => {
   const [date, setDate] = useState<string>(getTodayISO());
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -87,10 +97,17 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   // Open the right class automatically: the one on now (or next) for today,
   // the first one for other days. Runs once per date, and never overrides a
   // class the teacher already chose that is on the timetable for that day.
-  const autoPickedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (autoPickedFor.current === date || daySessions.length === 0) return;
-    autoPickedFor.current = date;
+    if (lastAutoPick.date === date || daySessions.length === 0) return;
+    const firstRun = lastAutoPick.date === null;
+    lastAutoPick.date = date;
+    const now = new Date();
+    const live = daySessions.find((s) => s.classId && s.start <= now && s.end >= now);
+    if (keepSelection && firstRun) return;
+    if (date === getTodayISO() && live) {
+      if (live.classId !== selectedClassId) pickSession(live);
+      return;
+    }
     if (daySessions.some((s) => s.classId === selectedClassId)) return;
     const target =
       date === getTodayISO()
@@ -145,12 +162,50 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     return { present, absent, unmarked: classStudents.length - present - absent };
   }, [classStudents, attendanceByStudent]);
 
+  // ---- Hours for Individual / Group classes ----
+  const isPrivate = isPrivateClass(currentClass);
+  const [hoursOverride, setHoursOverride] = useState<Record<string, number>>({});
+
+  /** Session length for a class on the chosen date: calendar event, else the class's usual hours. */
+  const sessionHoursFor = (classId: string): number => {
+    const key = `${date}|${classId}`;
+    if (hoursOverride[key] !== undefined) return hoursOverride[key];
+    const mins = daySessions
+      .filter((x) => x.classId === classId)
+      .reduce((sum, x) => sum + (x.end.getTime() - x.start.getTime()) / 60000, 0);
+    if (mins > 0) return Math.round((mins / 60) * 4) / 4;
+    const cls = classes.find((c) => c.id === classId);
+    return cls?.default_hours ?? 1;
+  };
+
+  const hoursFromCalendar = daySessions.some((x) => x.classId === currentClass?.id);
+  const currentHours = currentClass ? sessionHoursFor(currentClass.id) : 1;
+
+  /** Hours to save with a present mark, or undefined for institute classes. */
+  const hoursForStudent = (s: Student): number | undefined => {
+    const cls = classes.find((c) => c.id === s.class_id);
+    return isPrivateClass(cls) ? sessionHoursFor(s.class_id) : undefined;
+  };
+
+  const changeSessionHours = async (delta: number) => {
+    if (!currentClass) return;
+    const next = Math.max(0.25, Math.min(12, currentHours + delta));
+    setHoursOverride((prev) => ({ ...prev, [`${date}|${currentClass.id}`]: next }));
+    // Update students already marked present today.
+    for (const st of classStudents) {
+      const rec = attendanceByStudent.get(st.id);
+      if (rec?.status === 'present') {
+        await onMarkAttendance(st.id, st.class_id, date, 'present', rec.marked_via, next);
+      }
+    }
+  };
+
   const handleTogglePresent = async (s: Student) => {
     const rec = attendanceByStudent.get(s.id);
     if (rec?.status === 'present') {
       await onClearAttendance(s.id, date);
     } else {
-      await onMarkAttendance(s.id, s.class_id, date, 'present', 'tap');
+      await onMarkAttendance(s.id, s.class_id, date, 'present', 'tap', hoursForStudent(s));
     }
   };
 
@@ -172,7 +227,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   };
 
   const handleQuickPay = async (s: Student) => {
-    const expected = calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
+    const expected = expectedFeeFor(s, currentClass, currentMonth, attendance);
     const confirmMsg = `Mark ${s.name} as PAID for ${currentMonth} (Rs. ${expected.toLocaleString()})?`;
     if (window.confirm(confirmMsg)) {
       await onRecordPayment(s.id, s.class_id, currentMonth, expected, s.fee_type);
@@ -183,6 +238,23 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     const msg = buildAbsentMessage(s, currentClass, date);
     openWhatsApp(s.parent_whatsapp, msg);
   };
+
+  // Nothing to show yet in this section (e.g. no Individual & Group classes)
+  if (!classes.some((c) => c.town === selectedTown) || currentClass?.town !== selectedTown) {
+    return (
+      <div className="space-y-4">
+      <ClassSelector
+        classes={classes}
+        selectedTown={selectedTown}
+        onSelectTown={onSelectTown}
+        selectedClassId={selectedClassId}
+        onSelectClassId={onSelectClassId}
+        studentCounts={studentCounts}
+        onAddPrivateClass={onAddPrivateClass}
+      />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -234,7 +306,44 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         selectedClassId={selectedClassId}
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
+        onAddPrivateClass={onAddPrivateClass}
       />
+
+      {/* Session length (Individual / Group classes are charged by the hour) */}
+      {isPrivate && currentClass && (
+        <div className="flex items-center justify-between gap-3 bg-surface rounded-2xl border border-slate-200 px-4 py-3 shadow-xs">
+          <div className="min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Session length
+            </div>
+            <div className="text-xs text-slate-500">
+              {hoursFromCalendar ? 'From your calendar' : 'Usual hours'} · Rs.{' '}
+              {(currentClass.hourly_rate ?? 0).toLocaleString()}/hr
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => changeSessionHours(-0.5)}
+              aria-label="Less time"
+              className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 text-lg font-bold active:scale-95"
+            >
+              −
+            </button>
+            <span className="min-w-[4.5rem] text-center text-base font-extrabold text-slate-900">
+              {formatHours(currentHours)}
+            </span>
+            <button
+              type="button"
+              onClick={() => changeSessionHours(0.5)}
+              aria-label="More time"
+              className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 text-lg font-bold active:scale-95"
+            >
+              +
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Live Attendance Summary Strip */}
       <div className="grid grid-cols-3 gap-2">
@@ -392,11 +501,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           students={students}
           classes={classes}
           payments={payments}
+          attendance={attendance}
           selectedClassId={selectedClassId}
           date={date}
           month={currentMonth}
           onMarkPresent={async (stu) => {
-            await onMarkAttendance(stu.id, stu.class_id, date, 'present', 'qr');
+            await onMarkAttendance(stu.id, stu.class_id, date, 'present', 'qr', hoursForStudent(stu));
           }}
           onQuickPay={async (stu, cls, amount, cardType) => {
             await onRecordPayment(stu.id, cls.id, currentMonth, amount, cardType);

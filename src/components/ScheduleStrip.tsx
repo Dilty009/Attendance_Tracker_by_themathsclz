@@ -3,6 +3,7 @@ import { CalendarDays, Settings2 } from 'lucide-react';
 import { CalendarStatus } from '../hooks/useCalendarSchedule';
 import { CalendarSession, formatTimeRange } from '../lib/calendar';
 import { AttendanceRecord, ClassGroup, Student } from '../types';
+import { classShortLabel } from '../utils/classes';
 
 interface Props {
   sessions: CalendarSession[];
@@ -112,7 +113,7 @@ export const ScheduleStrip: React.FC<Props> = ({
                   </span>
                 </div>
                 <div className="text-sm font-extrabold mt-0.5 truncate max-w-[12rem]">
-                  {cls ? `${cls.town} · Gr ${cls.grade}` : s.title || '(no title)'}
+                  {cls ? classShortLabel(cls) : s.title || '(no title)'}
                 </div>
                 <div
                   className={`text-[11px] font-semibold mt-0.5 ${
