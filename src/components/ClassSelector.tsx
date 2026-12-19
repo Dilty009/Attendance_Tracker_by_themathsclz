@@ -1,6 +1,7 @@
 import React from 'react';
-import { MapPin } from 'lucide-react';
+import { Building2, Plus, UsersRound } from 'lucide-react';
 import { ClassGroup, Town } from '../types';
+import { SECTIONS, SECTION_ORDER, isPrivateClass } from '../utils/classes';
 
 interface ClassSelectorProps {
   classes: ClassGroup[];
@@ -9,6 +10,8 @@ interface ClassSelectorProps {
   selectedClassId: string;
   onSelectClassId: (classId: string) => void;
   studentCounts?: Record<string, number>;
+  /** Shows a "New class" button in the Individual & Group section. */
+  onAddPrivateClass?: () => void;
 }
 
 export const ClassSelector: React.FC<ClassSelectorProps> = ({
@@ -18,8 +21,10 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
   selectedClassId,
   onSelectClassId,
   studentCounts = {},
+  onAddPrivateClass,
 }) => {
   const townClasses = classes.filter((c) => c.town === selectedTown);
+  const isPrivateSection = selectedTown === 'Private';
 
   const handleTownChange = (town: Town) => {
     onSelectTown(town);
@@ -29,33 +34,43 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
 
   return (
     <div className="space-y-2.5">
-      {/* Town Segmented Control (iOS style) */}
-      <div className="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl md:max-w-md">
-        {(['Ja-Ela', 'Welipillewa'] as Town[]).map((town) => {
+      {/* Section switch: SIP College / Bright Way / Individual & Group */}
+      <div className="grid grid-cols-3 gap-1 bg-slate-200/80 p-1 rounded-2xl md:max-w-xl">
+        {SECTION_ORDER.map((town) => {
           const active = selectedTown === town;
+          const section = SECTIONS[town];
+          const Icon = town === 'Private' ? UsersRound : Building2;
           return (
             <button
               key={town}
               type="button"
               onClick={() => handleTownChange(town)}
-              className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-semibold transition ${
-                active
-                  ? 'bg-surface text-red-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+              className={`flex flex-col items-center justify-center px-1 py-1.5 rounded-xl transition min-w-0 ${
+                active ? 'bg-surface shadow-sm' : 'hover:bg-white/40 dark:hover:bg-white/5'
               }`}
             >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>{town}</span>
+              <span
+                className={`flex items-center gap-1 text-[13px] font-bold leading-tight max-w-full ${
+                  active ? 'text-red-700' : 'text-slate-700'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{town === 'Private' ? 'Individual' : section.title}</span>
+              </span>
+              <span className="text-[10px] font-medium text-slate-500 leading-tight truncate max-w-full">
+                {town === 'Private' ? '& Group' : section.subtitle}
+              </span>
             </button>
           );
         })}
       </div>
 
-      {/* Horizontal Grade Pills */}
+      {/* Class pills */}
       <div className="flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible no-scrollbar pb-1">
         {townClasses.map((cls) => {
           const active = cls.id === selectedClassId;
           const isAL = cls.grade >= 12;
+          const priv = isPrivateClass(cls);
           const count = studentCounts[cls.id] ?? 0;
           return (
             <button
@@ -64,14 +79,14 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
               onClick={() => onSelectClassId(cls.id)}
               className={`shrink-0 px-3.5 py-2 rounded-2xl border text-left transition active:scale-95 ${
                 active
-                  ? isAL
-                    ? 'bg-contrast border-contrast text-on-contrast shadow-md shadow-black/15'
-                    : 'bg-contrast border-contrast text-on-contrast shadow-md shadow-black/15'
+                  ? 'bg-contrast border-contrast text-on-contrast shadow-md shadow-black/15'
                   : 'bg-surface border-slate-200 text-slate-700 hover:border-slate-300'
               }`}
             >
               <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold">Gr {cls.grade}</span>
+                <span className="text-sm font-bold max-w-[11rem] truncate">
+                  {priv ? cls.name : `Gr ${cls.grade}`}
+                </span>
                 {count > 0 && (
                   <span
                     className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
@@ -84,15 +99,37 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
               </div>
               <div
                 className={`text-[10px] font-medium ${
-                  active ? 'opacity-70' : isAL ? 'text-red-600' : 'text-slate-400'
+                  active ? 'opacity-70' : isAL || priv ? 'text-red-600' : 'text-slate-400'
                 }`}
               >
-                {isAL ? 'Combined Maths' : 'Maths'}
+                {priv
+                  ? `Rs. ${(cls.hourly_rate ?? 0).toLocaleString()}/hr`
+                  : isAL
+                    ? 'Combined Maths'
+                    : 'Maths'}
               </div>
             </button>
           );
         })}
+
+        {isPrivateSection && onAddPrivateClass && (
+          <button
+            type="button"
+            onClick={onAddPrivateClass}
+            className="shrink-0 px-3.5 py-2 rounded-2xl border border-dashed border-slate-300 text-slate-600 hover:border-red-300 hover:text-red-700 flex items-center gap-1.5 text-sm font-bold transition active:scale-95"
+          >
+            <Plus className="w-4 h-4" />
+            New class
+          </button>
+        )}
       </div>
+
+      {isPrivateSection && townClasses.length === 0 && (
+        <p className="text-xs text-slate-500 px-1">
+          No individual or group classes yet. Tap <b>New class</b>, or link an event from your
+          calendar.
+        </p>
+      )}
     </div>
   );
 };

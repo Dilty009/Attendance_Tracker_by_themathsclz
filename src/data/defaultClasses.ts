@@ -27,9 +27,9 @@ export function calculateExpectedFee(monthlyFee: number, feeType: 'full' | 'half
 }
 
 export function generateStudentCode(classGroup: ClassGroup, existingCodes: string[]): string {
+  const isPrivate = classGroup.kind === 'private' || classGroup.town === 'Private';
   const townPrefix = classGroup.town === 'Ja-Ela' ? 'JE' : 'WP';
-  const gradeStr = String(classGroup.grade).padStart(2, '0');
-  const prefix = `${townPrefix}${gradeStr}-`;
+  const prefix = isPrivate ? 'PV-' : `${townPrefix}${String(classGroup.grade).padStart(2, '0')}-`;
   let maxNum = 0;
   for (const code of existingCodes) {
     if (code.startsWith(prefix)) {

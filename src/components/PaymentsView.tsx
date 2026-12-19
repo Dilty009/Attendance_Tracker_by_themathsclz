@@ -9,8 +9,8 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { calculateExpectedFee } from '../data/defaultClasses';
-import { ClassGroup, FeeType, PaymentRecord, Student, Town } from '../types';
+import { expectedFeeFor, formatHours, hoursInMonth, isPrivateClass } from '../utils/classes';
+import { AttendanceRecord, ClassGroup, FeeType, PaymentRecord, Student, Town } from '../types';
 import { getCurrentMonthISO, shiftMonth } from '../utils/dates';
 import {
   buildFeeReminderMessage,
@@ -24,6 +24,7 @@ interface PaymentsViewProps {
   classes: ClassGroup[];
   students: Student[];
   payments: PaymentRecord[];
+  attendance: AttendanceRecord[];
   selectedTown: Town;
   onSelectTown: (town: Town) => void;
   selectedClassId: string;
@@ -37,18 +38,21 @@ interface PaymentsViewProps {
     note?: string
   ) => Promise<void>;
   onRemovePayment: (studentId: string, month: string) => Promise<void>;
+  onAddPrivateClass: () => void;
 }
 
 export const PaymentsView: React.FC<PaymentsViewProps> = ({
   classes,
   students,
   payments,
+  attendance,
   selectedTown,
   onSelectTown,
   selectedClassId,
   onSelectClassId,
   onRecordPayment,
   onRemovePayment,
+  onAddPrivateClass,
 }) => {
   const [month, setMonth] = useState<string>(getCurrentMonthISO());
   const [filter, setFilter] = useState<'all' | 'unpaid' | 'paid'>('all');
@@ -56,6 +60,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   const [payCardType, setPayCardType] = useState<FeeType>('full');
   const [payAmount, setPayAmount] = useState<string>('');
   const [payNote, setPayNote] = useState<string>('');
+
+  const feeFor = (s: Student, type: FeeType = s.fee_type) =>
+    expectedFeeFor({ ...s, fee_type: type }, currentClass, month, attendance);
 
   const currentClass = useMemo(
     () => classes.find((c) => c.id === selectedClassId) ?? classes[0],
@@ -93,11 +100,12 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
       } else if (s.fee_type === 'free') {
         paidCount++;
       } else {
-        pending += calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
+        pending += feeFor(s);
       }
     }
     return { collected, pending, paidCount, total: classStudents.length };
-  }, [classStudents, paymentByStudent, currentClass]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classStudents, paymentByStudent, currentClass, attendance, month]);
 
   const visibleStudents = useMemo(() => {
     return classStudents.filter((s) => {
@@ -111,13 +119,13 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   const openPayModal = (s: Student) => {
     setPayingStudent(s);
     setPayCardType(s.fee_type);
-    setPayAmount(String(calculateExpectedFee(currentClass.monthly_fee, s.fee_type)));
+    setPayAmount(String(feeFor(s)));
     setPayNote('');
   };
 
   const handleCardTypeChange = (type: FeeType) => {
     setPayCardType(type);
-    setPayAmount(String(calculateExpectedFee(currentClass.monthly_fee, type)));
+    if (payingStudent) setPayAmount(String(feeFor(payingStudent, type)));
   };
 
   const handleConfirmPayment = async (e: React.FormEvent) => {
@@ -154,10 +162,27 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   };
 
   const handleSendReminder = (s: Student) => {
-    const expected = calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
+    const expected = feeFor(s);
     const msg = buildFeeReminderMessage(s, currentClass, month, expected);
     openWhatsApp(s.parent_whatsapp, msg);
   };
+
+  // Nothing to show yet in this section (e.g. no Individual & Group classes)
+  if (!classes.some((c) => c.town === selectedTown) || currentClass?.town !== selectedTown) {
+    return (
+      <div className="space-y-4">
+      <ClassSelector
+        classes={classes}
+        selectedTown={selectedTown}
+        onSelectTown={onSelectTown}
+        selectedClassId={selectedClassId}
+        onSelectClassId={onSelectClassId}
+        studentCounts={studentCounts}
+        onAddPrivateClass={onAddPrivateClass}
+      />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -168,6 +193,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         selectedClassId={selectedClassId}
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
+        onAddPrivateClass={onAddPrivateClass}
       />
 
       {/* Month Picker */}
@@ -247,7 +273,10 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           {visibleStudents.map((s) => {
             const rec = paymentByStudent.get(s.id);
             const isFree = s.fee_type === 'free';
-            const expected = calculateExpectedFee(currentClass.monthly_fee, s.fee_type);
+            const expected = feeFor(s);
+            const hours = isPrivateClass(currentClass)
+              ? hoursInMonth(s.id, currentClass, month, attendance)
+              : null;
 
             return (
               <div
@@ -288,6 +317,12 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                         </span>
                       )}
                     </div>
+                    {hours !== null && (
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {formatHours(hours)} × Rs. {(currentClass.hourly_rate ?? 0).toLocaleString()}/hr
+                        this month
+                      </div>
+                    )}
                   </div>
 
                   {rec ? (

@@ -1,3 +1,4 @@
+import { classDescriptorSi } from './classes';
 import { ClassGroup, FeeType, Student } from '../types';
 
 const SINHALA_MONTHS: Record<string, string> = {
@@ -57,7 +58,7 @@ export function openWhatsApp(phone: string, message: string): void {
 export function buildAbsentMessage(student: Student, cls: ClassGroup, date: string): string {
   return [
     `ආයුබෝවන්,`,
-    `${student.name} අද (${date}) ${cls.town_si} - ${cls.grade} ශ්‍රේණිය ${cls.subject_si} පන්තියට පැමිණ නැත.`,
+    `${student.name} අද (${date}) ${classDescriptorSi(cls)} පන්තියට පැමිණ නැත.`,
     `කරුණාකර මේ පිළිබඳව අවධානය යොමු කරන්න.`,
     `ස්තූතියි!`,
   ].join('\n');
@@ -75,7 +76,7 @@ export function buildPaymentReceiptMessage(
   const cardSi = formatFeeTypeSinhala(cardType);
   return [
     `ආයුබෝවන්,`,
-    `${student.name} (${cls.town_si} - ${cls.grade} ශ්‍රේණිය ${cls.subject_si}) සඳහා ${monthSi} මාසයේ පන්ති ගාස්තුව (රු. ${amount.toLocaleString()} - ${cardSi}) ${paidAt} දින සාර්ථකව ගෙවා ඇත.`,
+    `${student.name} (${classDescriptorSi(cls)}) සඳහා ${monthSi} මාසයේ පන්ති ගාස්තුව (රු. ${amount.toLocaleString()} - ${cardSi}) ${paidAt} දින සාර්ථකව ගෙවා ඇත.`,
     `ස්තූතියි!`,
   ].join('\n');
 }
@@ -89,7 +90,7 @@ export function buildFeeReminderMessage(
   const monthSi = formatMonthSinhala(month);
   return [
     `ආයුබෝවන්,`,
-    `${student.name} (${cls.town_si} - ${cls.grade} ශ්‍රේණිය ${cls.subject_si}) සඳහා ${monthSi} මාසයේ පන්ති ගාස්තුව (රු. ${expectedAmount.toLocaleString()}) තවමත් ගෙවා නොමැති බව කාරුණිකව සිහිපත් කරමු.`,
+    `${student.name} (${classDescriptorSi(cls)}) සඳහා ${monthSi} මාසයේ පන්ති ගාස්තුව (රු. ${expectedAmount.toLocaleString()}) තවමත් ගෙවා නොමැති බව කාරුණිකව සිහිපත් කරමු.`,
     `ස්තූතියි!`,
   ].join('\n');
 }

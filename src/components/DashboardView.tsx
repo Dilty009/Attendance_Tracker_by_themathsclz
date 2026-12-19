@@ -7,11 +7,20 @@ import {
   Cloud,
   HardDrive,
   MapPin,
+  Plus,
+  UsersRound,
   Sparkles,
   Users,
   Wallet,
 } from 'lucide-react';
-import { calculateExpectedFee } from '../data/defaultClasses';
+import {
+  SECTIONS,
+  SECTION_ORDER,
+  classShortLabel,
+  classTitle,
+  expectedFeeFor,
+  isPrivateClass,
+} from '../utils/classes';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { AttendanceRecord, ClassGroup, PaymentRecord, Student, TabKey, Town } from '../types';
 import { getCurrentMonthISO, getTodayISO } from '../utils/dates';
@@ -28,6 +37,7 @@ interface DashboardViewProps {
   onLoadSamples: () => Promise<void>;
   schedule: CalendarSchedule;
   onOpenCalendarSettings: () => void;
+  onAddPrivateClass: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -39,6 +49,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onLoadSamples,
   schedule,
   onOpenCalendarSettings,
+  onAddPrivateClass,
 }) => {
   const today = getTodayISO();
   const currentMonth = getCurrentMonthISO();
@@ -56,8 +67,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       if (s.fee_type === 'free' || paidStudentIds.has(s.id)) continue;
       const cls = classMap.get(s.class_id);
       if (cls) {
-        pending += calculateExpectedFee(cls.monthly_fee, s.fee_type);
-        unpaidCount++;
+        const due = expectedFeeFor(s, cls, currentMonth, attendance);
+        pending += due;
+        if (due > 0 || !isPrivateClass(cls)) unpaidCount++;
       }
     }
 
@@ -83,8 +95,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const now = new Date();
   const todaySessions = schedule.sessionsOn(today);
 
-  const jaElaClasses = classes.filter((c) => c.town === 'Ja-Ela');
-  const welipillewaClasses = classes.filter((c) => c.town === 'Welipillewa');
 
   return (
     <div className="space-y-5">
@@ -150,7 +160,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-2xl font-extrabold text-slate-900 mt-1.5">
             {stats.totalStudents}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Across 14 classes</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Across {classes.length} classes</div>
         </div>
 
         <div className="bg-surface rounded-2xl border border-slate-200/80 p-4 shadow-xs">
@@ -219,7 +229,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-sm font-bold text-slate-900 truncate">
-                            {cls ? `${cls.town} · Grade ${cls.grade}` : s.title}
+                            {cls ? classShortLabel(cls) : s.title}
                           </span>
                           {live && (
                             <span className="text-[10px] font-extrabold uppercase text-white bg-red-600 rounded-full px-1.5 py-0.5">
@@ -290,76 +300,73 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* Town 1: Ja-Ela */}
-      <div className="space-y-2.5">
-        <div className="flex items-center gap-1.5 px-1">
-          <MapPin className="w-4 h-4 text-blue-600" />
-          <h3 className="text-sm font-bold text-slate-800">Ja-Ela Classes (8)</h3>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
-          {jaElaClasses.map((cls) => {
-            const count = studentsByClass[cls.id] ?? 0;
-            const isAL = cls.grade >= 12;
-            return (
-              <button
-                key={cls.id}
-                type="button"
-                onClick={() => onJumpToClass('Ja-Ela', cls.id, 'attendance')}
-                className={`text-left p-3 rounded-2xl border bg-surface hover:border-blue-300 active:scale-[0.98] transition shadow-xs ${
-                  isAL ? 'border-indigo-200/80' : 'border-slate-200/80'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`text-sm font-extrabold ${
-                      isAL ? 'text-indigo-700' : 'text-slate-900'
-                    }`}
+      {/* One block per section: SIP College, Bright Way, Individual & Group */}
+      {SECTION_ORDER.map((town) => {
+        const list = classes.filter((c) => c.town === town);
+        const section = SECTIONS[town];
+        const priv = town === 'Private';
+        return (
+          <div key={town} className="space-y-2.5">
+            <div className="flex items-center gap-1.5 px-1">
+              {priv ? (
+                <UsersRound className="w-4 h-4 text-red-600" />
+              ) : (
+                <MapPin className="w-4 h-4 text-red-600" />
+              )}
+              <h3 className="text-sm font-bold text-slate-800">
+                {section.title}
+                <span className="font-medium text-slate-500">
+                  {' '}
+                  · {priv ? 'Individual & Group' : section.subtitle} ({list.length})
+                </span>
+              </h3>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
+              {list.map((cls) => {
+                const count = studentsByClass[cls.id] ?? 0;
+                const isAL = cls.grade >= 12;
+                return (
+                  <button
+                    key={cls.id}
+                    type="button"
+                    onClick={() => onJumpToClass(town, cls.id, 'attendance')}
+                    className="text-left p-3 rounded-2xl border border-slate-200/80 bg-surface hover:border-blue-300 active:scale-[0.98] transition shadow-xs"
                   >
-                    Grade {cls.grade}
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                </div>
-                <div className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">
-                  {cls.subject}
-                </div>
-                <div className="text-[11px] font-semibold text-blue-700 mt-1.5">
-                  {count} {count === 1 ? 'student' : 'students'}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Town 2: Welipillewa */}
-      <div className="space-y-2.5">
-        <div className="flex items-center gap-1.5 px-1">
-          <MapPin className="w-4 h-4 text-slate-900" />
-          <h3 className="text-sm font-bold text-slate-800">Welipillewa Classes (6)</h3>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
-          {welipillewaClasses.map((cls) => {
-            const count = studentsByClass[cls.id] ?? 0;
-            return (
-              <button
-                key={cls.id}
-                type="button"
-                onClick={() => onJumpToClass('Welipillewa', cls.id, 'attendance')}
-                className="text-left p-3 rounded-2xl border border-slate-200/80 bg-surface hover:border-blue-300 active:scale-[0.98] transition shadow-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-extrabold text-slate-900">Grade {cls.grade}</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                </div>
-                <div className="text-[11px] font-medium text-slate-500 mt-0.5">{cls.subject}</div>
-                <div className="text-[11px] font-semibold text-blue-700 mt-1.5">
-                  {count} {count === 1 ? 'student' : 'students'}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={`text-sm font-extrabold truncate ${
+                          isAL ? 'text-indigo-700' : 'text-slate-900'
+                        }`}
+                      >
+                        {classTitle(cls)}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    </div>
+                    <div className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">
+                      {priv
+                        ? `Rs. ${(cls.hourly_rate ?? 0).toLocaleString()}/hr · ${cls.subject}`
+                        : cls.subject}
+                    </div>
+                    <div className="text-[11px] font-semibold text-blue-700 mt-1.5">
+                      {count} {count === 1 ? 'student' : 'students'}
+                    </div>
+                  </button>
+                );
+              })}
+              {priv && (
+                <button
+                  type="button"
+                  onClick={onAddPrivateClass}
+                  className="p-3 rounded-2xl border border-dashed border-slate-300 text-slate-600 hover:border-red-300 hover:text-red-700 flex flex-col items-center justify-center gap-1 min-h-[86px] transition active:scale-[0.98]"
+                >
+                  <Plus className="w-5 h-5" />
+                  <span className="text-xs font-bold">New class</span>
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 };

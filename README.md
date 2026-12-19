@@ -6,6 +6,12 @@ A mobile-first Progressive Web App (PWA) designed for iPhone to track weekly stu
 - **Ja-Ela:** Grades 6–11 Mathematics & Grades 12–13 Combined Mathematics (8 classes)
 - **Welipillewa:** Grades 6–11 Mathematics (6 classes)
 
+## Sections
+- **SIP College (Ja-Ela)** and **Bright Way (Welipillewa)**: grade-based classes with a monthly fee
+- **Individual & Group**: your own classes, named like your calendar events (e.g. `GROUP CS - CM27`), charged per hour attended
+
+> **Upgrading an existing Supabase project?** Run [`supabase/upgrade-private-classes.sql`](supabase/upgrade-private-classes.sql) once in the SQL Editor to enable Individual & Group classes. It keeps all existing data.
+
 ## Features
 - **1-Tap Attendance Checklist** + **Live Camera QR Code Scanner**
 - **Student QR ID Cards** (auto-generated, downloadable PNG & iPhone Share Sheet to WhatsApp)

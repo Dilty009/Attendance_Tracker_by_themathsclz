@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Check, Link2, Loader2, RefreshCw, Unlink, X } from 'lucide-react';
+import { CalendarDays, Check, Link2, Loader2, Plus, RefreshCw, Unlink, X } from 'lucide-react';
+import { classLongLabel, SECTIONS, SECTION_ORDER } from '../utils/classes';
 import { CalendarSchedule } from '../hooks/useCalendarSchedule';
 import { IGNORE, normaliseTitle } from '../lib/calendar';
 import { ClassGroup } from '../types';
@@ -8,11 +9,17 @@ interface Props {
   schedule: CalendarSchedule;
   classes: ClassGroup[];
   onClose: () => void;
+  /** Make a new Individual / Group class from an event title (and link it). */
+  onCreateClassFromTitle: (title: string) => void;
 }
 
-const classLabel = (c: ClassGroup) => `${c.town} · Grade ${c.grade}`;
 
-export const CalendarSettingsModal: React.FC<Props> = ({ schedule, classes, onClose }) => {
+export const CalendarSettingsModal: React.FC<Props> = ({
+  schedule,
+  classes,
+  onClose,
+  onCreateClassFromTitle,
+}) => {
   const [link, setLink] = useState(schedule.url);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -186,12 +193,33 @@ export const CalendarSettingsModal: React.FC<Props> = ({ schedule, classes, onCl
                       >
                         <option value="">Choose a class…</option>
                         <option value={IGNORE}>Not a class (hide it)</option>
-                        {classes.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {classLabel(c)}
-                          </option>
-                        ))}
+                        {SECTION_ORDER.map((town) => {
+                          const list = classes.filter((c) => c.town === town);
+                          if (list.length === 0) return null;
+                          return (
+                            <optgroup key={town} label={SECTIONS[town].title}>
+                              {list.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {classLongLabel(c)}
+                                </option>
+                              ))}
+                            </optgroup>
+                          );
+                        })}
                       </select>
+                      {!t.classId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onCreateClassFromTitle(t.title);
+                          }}
+                          className="mt-2 w-full py-2 rounded-lg border border-dashed border-slate-300 text-xs font-bold text-slate-700 hover:border-red-300 hover:text-red-700 flex items-center justify-center gap-1.5"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          New Individual / Group class “{t.title}”
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

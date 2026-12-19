@@ -36,6 +36,17 @@ function writeLS<T>(key: string, value: T): void {
   }
 }
 
+const UPGRADE_HINT =
+  'The database needs a one-time upgrade for Individual & Group classes. Run supabase/upgrade-private-classes.sql in the Supabase SQL Editor.';
+
+/** Friendlier message when the Supabase upgrade script hasn't been run yet. */
+function dbErrorMessage(err: { message: string; code?: string }): string {
+  if (err.code === '42703' || err.code === '23514' || /hourly_rate|default_hours|"kind"|"name"|hours/.test(err.message)) {
+    return UPGRADE_HINT;
+  }
+  return err.message;
+}
+
 function makeId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
     return crypto.randomUUID();
@@ -125,6 +136,52 @@ export function useClassStore(isAuthenticated: boolean) {
     }
   }, []);
 
+  /** Creates an Individual / Group class. Returns it, or null if saving failed. */
+  const addClass = useCallback(
+    async (cls: ClassGroup): Promise<ClassGroup | null> => {
+      if (isSupabaseConfigured && supabase) {
+        const { error: err } = await supabase.from('classes').insert(cls);
+        if (err) {
+          setError(dbErrorMessage(err));
+          return null;
+        }
+      }
+      setClasses((prev) => [...prev, cls]);
+      return cls;
+    },
+    []
+  );
+
+  const updateClass = useCallback(
+    async (
+      classId: string,
+      patch: Partial<Pick<ClassGroup, 'name' | 'subject' | 'subject_si' | 'hourly_rate' | 'default_hours' | 'monthly_fee'>>
+    ) => {
+      setClasses((prev) => prev.map((c) => (c.id === classId ? { ...c, ...patch } : c)));
+      if (isSupabaseConfigured && supabase) {
+        const { error: err } = await supabase.from('classes').update(patch).eq('id', classId);
+        if (err) setError(dbErrorMessage(err));
+      }
+    },
+    []
+  );
+
+  /** Deletes a class and (by cascade) its students, attendance and payments. */
+  const deleteClass = useCallback(
+    async (classId: string) => {
+      const studentIds = new Set(students.filter((st) => st.class_id === classId).map((st) => st.id));
+      setClasses((prev) => prev.filter((c) => c.id !== classId));
+      setStudents((prev) => prev.filter((st) => st.class_id !== classId));
+      setAttendance((prev) => prev.filter((a) => !studentIds.has(a.student_id)));
+      setPayments((prev) => prev.filter((p) => !studentIds.has(p.student_id)));
+      if (isSupabaseConfigured && supabase) {
+        const { error: err } = await supabase.from('classes').delete().eq('id', classId);
+        if (err) setError(err.message);
+      }
+    },
+    [students]
+  );
+
   const addStudent = useCallback(
     async (input: {
       name: string;
@@ -213,14 +270,25 @@ export function useClassStore(isAuthenticated: boolean) {
       classId: string,
       date: string,
       status: AttendanceStatus,
-      via: MarkedVia = 'tap'
+      via: MarkedVia = 'tap',
+      hours?: number | null
     ) => {
       const nowIso = new Date().toISOString();
+      // Only private classes track hours; leaving the field out for others keeps
+      // working before the database upgrade script has been run.
+      const hoursPatch = hours === undefined ? {} : { hours: status === 'present' ? hours : null };
       setAttendance((prev) => {
         const idx = prev.findIndex((a) => a.student_id === studentId && a.date === date);
         if (idx >= 0) {
           const updated = [...prev];
-          updated[idx] = { ...updated[idx], status, marked_via: via, marked_at: nowIso };
+          updated[idx] = {
+            ...updated[idx],
+            class_id: classId,
+            status,
+            marked_via: via,
+            marked_at: nowIso,
+            ...hoursPatch,
+          };
           return updated;
         }
         return [
@@ -233,6 +301,7 @@ export function useClassStore(isAuthenticated: boolean) {
             status,
             marked_via: via,
             marked_at: nowIso,
+            ...hoursPatch,
           },
         ];
       });
@@ -246,10 +315,11 @@ export function useClassStore(isAuthenticated: boolean) {
             status,
             marked_via: via,
             marked_at: nowIso,
+            ...hoursPatch,
           },
           { onConflict: 'student_id,date' }
         );
-        if (err) setError(err.message);
+        if (err) setError(dbErrorMessage(err));
       }
     },
     []
@@ -354,6 +424,9 @@ export function useClassStore(isAuthenticated: boolean) {
     setError,
     refreshFromSupabase,
     updateClassFee,
+    addClass,
+    updateClass,
+    deleteClass,
     addStudent,
     updateStudent,
     deleteStudent,
