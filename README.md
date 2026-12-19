@@ -8,7 +8,7 @@ A mobile-first Progressive Web App (PWA) designed for iPhone to track weekly stu
 
 ## Sections
 - **SIP College (Ja-Ela)** and **Bright Way (Welipillewa)**: grade-based classes with a monthly fee
-- **Individual & Group**: your own classes, named like your calendar events (e.g. `GROUP CS - CM27`), charged per hour attended
+- **Individual & Group**: your own classes, named like your calendar events (e.g. `GROUP CS - CM27`), charged per class day (agreed fee, can be changed for a single day)
 
 > **Upgrading an existing Supabase project?** Run [`supabase/upgrade-private-classes.sql`](supabase/upgrade-private-classes.sql) once in the SQL Editor to enable Individual & Group classes. It keeps all existing data.
 

@@ -41,7 +41,7 @@ const UPGRADE_HINT =
 
 /** Friendlier message when the Supabase upgrade script hasn't been run yet. */
 function dbErrorMessage(err: { message: string; code?: string }): string {
-  if (err.code === '42703' || err.code === '23514' || /hourly_rate|default_hours|"kind"|"name"|hours/.test(err.message)) {
+  if (err.code === '42703' || err.code === '23514' || /daily_fee|"kind"|"name"|'fee'|"fee"/.test(err.message)) {
     return UPGRADE_HINT;
   }
   return err.message;
@@ -155,7 +155,7 @@ export function useClassStore(isAuthenticated: boolean) {
   const updateClass = useCallback(
     async (
       classId: string,
-      patch: Partial<Pick<ClassGroup, 'name' | 'subject' | 'subject_si' | 'hourly_rate' | 'default_hours' | 'monthly_fee'>>
+      patch: Partial<Pick<ClassGroup, 'name' | 'subject' | 'subject_si' | 'daily_fee' | 'monthly_fee'>>
     ) => {
       setClasses((prev) => prev.map((c) => (c.id === classId ? { ...c, ...patch } : c)));
       if (isSupabaseConfigured && supabase) {
@@ -271,12 +271,12 @@ export function useClassStore(isAuthenticated: boolean) {
       date: string,
       status: AttendanceStatus,
       via: MarkedVia = 'tap',
-      hours?: number | null
+      fee?: number | null
     ) => {
       const nowIso = new Date().toISOString();
-      // Only private classes track hours; leaving the field out for others keeps
+      // Only private classes store a day fee; leaving the field out for others keeps
       // working before the database upgrade script has been run.
-      const hoursPatch = hours === undefined ? {} : { hours: status === 'present' ? hours : null };
+      const feePatch = fee === undefined ? {} : { fee: status === 'present' ? fee : null };
       setAttendance((prev) => {
         const idx = prev.findIndex((a) => a.student_id === studentId && a.date === date);
         if (idx >= 0) {
@@ -287,7 +287,7 @@ export function useClassStore(isAuthenticated: boolean) {
             status,
             marked_via: via,
             marked_at: nowIso,
-            ...hoursPatch,
+            ...feePatch,
           };
           return updated;
         }
@@ -301,7 +301,7 @@ export function useClassStore(isAuthenticated: boolean) {
             status,
             marked_via: via,
             marked_at: nowIso,
-            ...hoursPatch,
+            ...feePatch,
           },
         ];
       });
@@ -315,7 +315,7 @@ export function useClassStore(isAuthenticated: boolean) {
             status,
             marked_via: via,
             marked_at: nowIso,
-            ...hoursPatch,
+            ...feePatch,
           },
           { onConflict: 'student_id,date' }
         );

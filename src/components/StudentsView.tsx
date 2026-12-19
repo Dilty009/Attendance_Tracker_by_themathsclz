@@ -221,9 +221,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           <div className="text-xs text-slate-500 mt-0.5">
             {isPrivateClass(currentClass) ? (
               <>
-                Hourly:{' '}
+                Per day:{' '}
                 <span className="font-semibold text-slate-800">
-                  Rs. {(currentClass.hourly_rate ?? 0).toLocaleString()}/hr
+                  Rs. {(currentClass.daily_fee ?? 0).toLocaleString()}
                 </span>
               </>
             ) : (
@@ -284,7 +284,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           {classStudents.map((s) => {
             const priv = isPrivateClass(currentClass);
             const expected = calculateExpectedFee(
-              priv ? currentClass.hourly_rate ?? 0 : currentClass.monthly_fee,
+              priv ? currentClass.daily_fee ?? 0 : currentClass.monthly_fee,
               s.fee_type
             );
             return (
@@ -301,7 +301,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <span className="font-mono font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
                       {s.student_code}
                     </span>
-                    <span>Rs. {expected.toLocaleString()}/{priv ? 'hr' : 'mo'}</span>
+                    <span>Rs. {expected.toLocaleString()}/{priv ? 'day' : 'mo'}</span>
                     {s.parent_whatsapp && (
                       <span className="flex items-center gap-1 text-slate-500">
                         <Phone className="w-3 h-3" />
@@ -388,7 +388,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
                       {classLongLabel(c)}
-                      {isPrivateClass(c) ? ` (Rs. ${c.hourly_rate ?? 0}/hr)` : ` (Rs. ${c.monthly_fee})`}
+                      {isPrivateClass(c) ? ` (Rs. ${c.daily_fee ?? 0}/day)` : ` (Rs. ${c.monthly_fee})`}
                     </option>
                   ))}
                 </select>

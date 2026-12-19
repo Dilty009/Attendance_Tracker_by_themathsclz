@@ -9,7 +9,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { expectedFeeFor, formatHours, hoursInMonth, isPrivateClass } from '../utils/classes';
+import { daysInMonth, expectedFeeFor, isPrivateClass } from '../utils/classes';
 import { AttendanceRecord, ClassGroup, FeeType, PaymentRecord, Student, Town } from '../types';
 import { getCurrentMonthISO, shiftMonth } from '../utils/dates';
 import {
@@ -274,8 +274,8 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
             const rec = paymentByStudent.get(s.id);
             const isFree = s.fee_type === 'free';
             const expected = feeFor(s);
-            const hours = isPrivateClass(currentClass)
-              ? hoursInMonth(s.id, currentClass, month, attendance)
+            const days = isPrivateClass(currentClass)
+              ? daysInMonth(s.id, currentClass, month, attendance)
               : null;
 
             return (
@@ -317,10 +317,10 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                         </span>
                       )}
                     </div>
-                    {hours !== null && (
+                    {days !== null && (
                       <div className="text-[11px] text-slate-500 mt-0.5">
-                        {formatHours(hours)} × Rs. {(currentClass.hourly_rate ?? 0).toLocaleString()}/hr
-                        this month
+                        {days.days} {days.days === 1 ? 'class day' : 'class days'} this month · Rs.{' '}
+                        {days.total.toLocaleString()}
                       </div>
                     )}
                   </div>

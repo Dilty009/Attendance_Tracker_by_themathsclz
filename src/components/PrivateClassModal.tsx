@@ -29,8 +29,7 @@ export const PrivateClassModal: React.FC<Props> = ({
   const [subject, setSubject] = useState<Subject>(
     existing?.subject ?? (/\bcm\d|combined|a\/?l/i.test(presetName) ? 'Combined Mathematics' : 'Mathematics')
   );
-  const [rate, setRate] = useState(String(existing?.hourly_rate ?? ''));
-  const [hours, setHours] = useState(String(existing?.default_hours ?? 2));
+  const [dailyFee, setDailyFee] = useState(String(existing?.daily_fee ?? ''));
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -53,8 +52,7 @@ export const PrivateClassModal: React.FC<Props> = ({
       name: name.trim(),
       subject,
       subject_si: SUBJECT_SI[subject],
-      hourly_rate: Math.max(0, Math.round(Number(rate) || 0)),
-      default_hours: Math.max(0.25, Number(hours) || 1),
+      daily_fee: Math.max(0, Math.round(Number(dailyFee) || 0)),
     });
     setSaving(false);
     if (ok) onClose();
@@ -72,7 +70,7 @@ export const PrivateClassModal: React.FC<Props> = ({
               <h3 className="font-bold text-slate-900">
                 {existing ? 'Edit Class' : 'New Individual / Group Class'}
               </h3>
-              <p className="text-xs text-slate-500">Charged by the hour</p>
+              <p className="text-xs text-slate-500">Charged per class day</p>
             </div>
           </div>
           <button
@@ -124,40 +122,25 @@ export const PrivateClassModal: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Rs. per hour
-              </label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                value={rate}
-                onChange={(e) => setRate(e.target.value)}
-                placeholder="1500"
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-base font-bold"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Usual hours
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                min={0.25}
-                step={0.25}
-                value={hours}
-                onChange={(e) => setHours(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-base font-bold"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Fee per class day (Rs.)
+            </label>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={100}
+              value={dailyFee}
+              onChange={(e) => setDailyFee(e.target.value)}
+              placeholder="e.g. 2500"
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-base font-bold"
+            />
+            <p className="text-[11px] text-slate-500 mt-1">
+              The amount agreed with parents for one class day. You can change it for a single day
+              on the Attendance screen. Monthly fee = the fees of the days the student attended.
+            </p>
           </div>
-          <p className="text-[11px] text-slate-500 -mt-2">
-            Hours come from the calendar event when there is one; otherwise the usual hours are used.
-            Each student pays hours attended × rate per month.
-          </p>
 
           <button
             type="submit"
