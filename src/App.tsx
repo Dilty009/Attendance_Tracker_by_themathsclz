@@ -14,6 +14,8 @@ import { StudentsView } from './components/StudentsView';
 import { ThemeToggle } from './components/ThemeToggle';
 import { useClassStore } from './hooks/useClassStore';
 import { useTheme } from './hooks/useTheme';
+import { useCalendarSchedule } from './hooks/useCalendarSchedule';
+import { CalendarSettingsModal } from './components/CalendarSettingsModal';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { TabKey, Town } from './types';
 
@@ -40,6 +42,8 @@ export function App() {
   }, []);
 
   const store = useClassStore(isAuthenticated);
+  const schedule = useCalendarSchedule(store.classes);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const handleSignOut = async () => {
     if (supabase) {
@@ -171,6 +175,8 @@ export function App() {
                 payments={store.payments}
                 onJumpToClass={handleJumpToClass}
                 onLoadSamples={store.loadSampleStudents}
+                schedule={schedule}
+                onOpenCalendarSettings={() => setCalendarOpen(true)}
               />
             )}
 
@@ -187,6 +193,8 @@ export function App() {
                 onMarkAttendance={store.markAttendance}
                 onClearAttendance={store.clearAttendance}
                 onRecordPayment={store.recordPayment}
+                schedule={schedule}
+                onOpenCalendarSettings={() => setCalendarOpen(true)}
               />
             )}
 
@@ -223,6 +231,14 @@ export function App() {
       </main>
       </div>
       </div>
+
+      {calendarOpen && (
+        <CalendarSettingsModal
+          schedule={schedule}
+          classes={store.classes}
+          onClose={() => setCalendarOpen(false)}
+        />
+      )}
 
       {/* Fixed Bottom Tab Bar (iPhone-friendly) */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 max-w-lg mx-auto bg-surface/95 backdrop-blur-md border-t border-slate-200 safe-bottom">

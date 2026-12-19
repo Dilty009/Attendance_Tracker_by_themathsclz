@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Check,
@@ -23,6 +23,9 @@ import {
 import { formatReadableDate, getTodayISO } from '../utils/dates';
 import { buildAbsentMessage, openWhatsApp } from '../utils/whatsapp';
 import { ClassSelector } from './ClassSelector';
+import { ScheduleStrip } from './ScheduleStrip';
+import { CalendarSchedule, pickCurrentSession } from '../hooks/useCalendarSchedule';
+import { CalendarSession } from '../lib/calendar';
 import { QRScannerModal } from './QRScannerModal';
 
 interface AttendanceViewProps {
@@ -49,6 +52,8 @@ interface AttendanceViewProps {
     amount: number,
     cardType: FeeType
   ) => Promise<void>;
+  schedule: CalendarSchedule;
+  onOpenCalendarSettings: () => void;
 }
 
 export const AttendanceView: React.FC<AttendanceViewProps> = ({
@@ -63,9 +68,37 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   onMarkAttendance,
   onClearAttendance,
   onRecordPayment,
+  schedule,
+  onOpenCalendarSettings,
 }) => {
   const [date, setDate] = useState<string>(getTodayISO());
   const [scannerOpen, setScannerOpen] = useState(false);
+
+  // Classes on the chosen date, from the teacher's calendar
+  const daySessions = useMemo(() => schedule.sessionsOn(date), [schedule, date]);
+
+  const pickSession = (session: CalendarSession) => {
+    const cls = classes.find((c) => c.id === session.classId);
+    if (!cls) return;
+    onSelectTown(cls.town);
+    onSelectClassId(cls.id);
+  };
+
+  // Open the right class automatically: the one on now (or next) for today,
+  // the first one for other days. Runs once per date, and never overrides a
+  // class the teacher already chose that is on the timetable for that day.
+  const autoPickedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (autoPickedFor.current === date || daySessions.length === 0) return;
+    autoPickedFor.current = date;
+    if (daySessions.some((s) => s.classId === selectedClassId)) return;
+    const target =
+      date === getTodayISO()
+        ? pickCurrentSession(daySessions)
+        : daySessions.find((s) => s.classId) ?? null;
+    if (target) pickSession(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, daySessions]);
 
   const currentMonth = date.slice(0, 7); // YYYY-MM
 
@@ -153,14 +186,6 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <ClassSelector
-        classes={classes}
-        selectedTown={selectedTown}
-        onSelectTown={onSelectTown}
-        selectedClassId={selectedClassId}
-        onSelectClassId={onSelectClassId}
-        studentCounts={studentCounts}
-      />
 
       {/* Date Picker + QR Scanner Trigger */}
       <div className="flex gap-2.5">
@@ -188,6 +213,28 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           <span>Scan QR</span>
         </button>
       </div>
+
+      <ScheduleStrip
+        sessions={daySessions}
+        status={schedule.status}
+        isConnected={schedule.isConnected}
+        classes={classes}
+        students={students}
+        attendance={attendance}
+        date={date}
+        selectedClassId={selectedClassId}
+        onPick={pickSession}
+        onOpenSettings={onOpenCalendarSettings}
+      />
+
+      <ClassSelector
+        classes={classes}
+        selectedTown={selectedTown}
+        onSelectTown={onSelectTown}
+        selectedClassId={selectedClassId}
+        onSelectClassId={onSelectClassId}
+        studentCounts={studentCounts}
+      />
 
       {/* Live Attendance Summary Strip */}
       <div className="grid grid-cols-3 gap-2">
