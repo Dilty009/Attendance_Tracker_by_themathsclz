@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
 import {
   ArrowRight,
+  CalendarDays,
+  Settings2,
   CalendarCheck,
   Cloud,
   HardDrive,
@@ -14,6 +16,8 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { AttendanceRecord, ClassGroup, PaymentRecord, Student, TabKey, Town } from '../types';
 import { getCurrentMonthISO, getTodayISO } from '../utils/dates';
 import { formatMonthEnglish } from '../utils/whatsapp';
+import { CalendarSchedule } from '../hooks/useCalendarSchedule';
+import { formatTime } from '../lib/calendar';
 
 interface DashboardViewProps {
   classes: ClassGroup[];
@@ -22,6 +26,8 @@ interface DashboardViewProps {
   payments: PaymentRecord[];
   onJumpToClass: (town: Town, classId: string, tab: TabKey) => void;
   onLoadSamples: () => Promise<void>;
+  schedule: CalendarSchedule;
+  onOpenCalendarSettings: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -31,6 +37,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   payments,
   onJumpToClass,
   onLoadSamples,
+  schedule,
+  onOpenCalendarSettings,
 }) => {
   const today = getTodayISO();
   const currentMonth = getCurrentMonthISO();
@@ -71,6 +79,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     for (const s of students) map[s.class_id] = (map[s.class_id] ?? 0) + 1;
     return map;
   }, [students]);
+
+  const now = new Date();
+  const todaySessions = schedule.sessionsOn(today);
 
   const jaElaClasses = classes.filter((c) => c.town === 'Ja-Ela');
   const welipillewaClasses = classes.filter((c) => c.town === 'Welipillewa');
@@ -153,6 +164,99 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-[11px] text-slate-400 mt-0.5">{today}</div>
         </div>
       </div>
+
+      {/* Today's classes from the teacher's calendar */}
+      {schedule.isConnected ? (
+        <div className="bg-surface rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
+            <div className="flex items-center gap-2">
+              <CalendarDays className="w-4 h-4 text-red-600" />
+              <h3 className="text-sm font-bold text-slate-900">Today's Classes</h3>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenCalendarSettings}
+              aria-label="Calendar settings"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+            >
+              <Settings2 className="w-4 h-4" />
+            </button>
+          </div>
+          {todaySessions.length === 0 ? (
+            <p className="px-4 pb-4 text-xs text-slate-500">No classes in your calendar today.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {todaySessions.map((s) => {
+                const cls = s.classId ? classes.find((c) => c.id === s.classId) : undefined;
+                const live = s.start <= now && s.end >= now;
+                const done = s.end < now;
+                const marked = cls
+                  ? attendance.filter((a) => a.class_id === cls.id && a.date === today).length
+                  : 0;
+                const total = cls ? studentsByClass[cls.id] ?? 0 : 0;
+                return (
+                  <li key={s.key}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        cls
+                          ? onJumpToClass(cls.town, cls.id, 'attendance')
+                          : onOpenCalendarSettings()
+                      }
+                      className={`w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 transition ${
+                        done ? 'opacity-60' : ''
+                      }`}
+                    >
+                      <div className="w-[4.5rem] shrink-0 text-[11px] font-bold text-slate-500 leading-tight">
+                        <div>{formatTime(s.start)}</div>
+                        <div className="font-medium text-slate-400">{formatTime(s.end)}</div>
+                      </div>
+                      <span
+                        className={`w-1 self-stretch rounded-full ${
+                          live ? 'bg-red-600' : cls ? 'bg-slate-200' : 'bg-amber-300'
+                        }`}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-bold text-slate-900 truncate">
+                            {cls ? `${cls.town} · Grade ${cls.grade}` : s.title}
+                          </span>
+                          {live && (
+                            <span className="text-[10px] font-extrabold uppercase text-white bg-red-600 rounded-full px-1.5 py-0.5">
+                              Now
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {cls ? `${marked}/${total} marked` : 'Not linked to a class · tap to link'}
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      ) : schedule.status !== 'loading' ? (
+        <button
+          type="button"
+          onClick={onOpenCalendarSettings}
+          className="w-full flex items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-surface px-4 py-3.5 text-left hover:border-red-300 transition"
+        >
+          <span className="h-10 w-10 shrink-0 rounded-xl bg-red-50 text-red-700 flex items-center justify-center">
+            <CalendarDays className="w-5 h-5" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-bold text-slate-900">Connect your iPhone calendar</span>
+            <span className="block text-xs text-slate-500">
+              Show today's classes here and open the right class for attendance.
+            </span>
+          </span>
+          <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+        </button>
+      ) : null}
 
       {/* Empty State Helper */}
       {students.length === 0 && (
