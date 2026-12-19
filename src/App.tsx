@@ -129,7 +129,7 @@ export function App() {
                 The Maths Class
               </h1>
               <p className="text-[11px] font-medium leading-tight text-white/60 truncate">
-                <span className="text-red-500 font-semibold">#themathsclz</span> · SIP College &amp; Bright Way
+                <span className="text-red-500 font-semibold">#themathsclz</span> · Attendance Tracker
               </p>
             </div>
           </div>
