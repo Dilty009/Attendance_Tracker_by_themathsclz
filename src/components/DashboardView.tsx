@@ -344,7 +344,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                     <div className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">
                       {priv
-                        ? `Rs. ${(cls.hourly_rate ?? 0).toLocaleString()}/hr · ${cls.subject}`
+                        ? `Rs. ${(cls.daily_fee ?? 0).toLocaleString()}/day · ${cls.subject}`
                         : cls.subject}
                     </div>
                     <div className="text-[11px] font-semibold text-blue-700 mt-1.5">

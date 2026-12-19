@@ -103,7 +103,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
                 }`}
               >
                 {priv
-                  ? `Rs. ${(cls.hourly_rate ?? 0).toLocaleString()}/hr`
+                  ? `Rs. ${(cls.daily_fee ?? 0).toLocaleString()}/day`
                   : isAL
                     ? 'Combined Maths'
                     : 'Maths'}

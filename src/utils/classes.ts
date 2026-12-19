@@ -36,26 +36,26 @@ export function classDescriptorSi(c: ClassGroup): string {
   return `${c.town_si} - ${c.grade} ශ්‍රේණිය ${c.subject_si}`;
 }
 
-const DEFAULT_SESSION_HOURS = 1;
-
-/** Hours a student attended in a month (present days only). */
-export function hoursInMonth(
+/** Days a student attended in a month and the total of those days' fees (private classes). */
+export function daysInMonth(
   studentId: string,
   cls: ClassGroup,
   month: string,
   attendance: AttendanceRecord[]
-): number {
+): { days: number; total: number } {
+  let days = 0;
   let total = 0;
   for (const a of attendance) {
     if (a.student_id !== studentId || a.status !== 'present' || !a.date.startsWith(month)) continue;
-    total += a.hours ?? cls.default_hours ?? DEFAULT_SESSION_HOURS;
+    days++;
+    total += a.fee ?? cls.daily_fee ?? 0;
   }
-  return Math.round(total * 100) / 100;
+  return { days, total };
 }
 
 /**
  * Fee due for a month. Institute classes: the monthly fee.
- * Private classes: hours attended × hourly rate. Half / free cards apply to both.
+ * Private classes: the sum of the day fees for days attended. Half / free cards apply to both.
  */
 export function expectedFeeFor(
   student: Student,
@@ -64,16 +64,12 @@ export function expectedFeeFor(
   attendance: AttendanceRecord[]
 ): number {
   if (isPrivateClass(cls)) {
-    const hours = hoursInMonth(student.id, cls, month, attendance);
-    return calculateExpectedFee(Math.round(hours * (cls.hourly_rate ?? 0)), student.fee_type);
+    const { total } = daysInMonth(student.id, cls, month, attendance);
+    return calculateExpectedFee(total, student.fee_type);
   }
   return calculateExpectedFee(cls.monthly_fee, student.fee_type);
 }
 
-export function formatHours(h: number): string {
-  const rounded = Math.round(h * 100) / 100;
-  return `${rounded} ${rounded === 1 ? 'hr' : 'hrs'}`;
-}
 
 /** Turns a class name into a URL-safe id: "GROUP CS - CM27" -> "pv-group-cs-cm27-x8f2". */
 export function makePrivateClassId(name: string): string {

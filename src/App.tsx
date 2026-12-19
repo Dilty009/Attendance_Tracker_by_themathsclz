@@ -60,8 +60,7 @@ export function App() {
         name: cls.name,
         subject: cls.subject,
         subject_si: cls.subject_si,
-        hourly_rate: cls.hourly_rate,
-        default_hours: cls.default_hours,
+        daily_fee: cls.daily_fee,
       });
       return true;
     }

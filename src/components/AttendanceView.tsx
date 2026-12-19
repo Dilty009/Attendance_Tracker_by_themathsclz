@@ -9,7 +9,7 @@ import {
   UserX,
   X,
 } from 'lucide-react';
-import { expectedFeeFor, formatHours, isPrivateClass } from '../utils/classes';
+import { expectedFeeFor, isPrivateClass } from '../utils/classes';
 import {
   AttendanceRecord,
   AttendanceStatus,
@@ -43,7 +43,7 @@ interface AttendanceViewProps {
     date: string,
     status: AttendanceStatus,
     via?: MarkedVia,
-    hours?: number | null
+    fee?: number | null
   ) => Promise<void>;
   onClearAttendance: (studentId: string, date: string) => Promise<void>;
   onRecordPayment: (
@@ -162,36 +162,38 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     return { present, absent, unmarked: classStudents.length - present - absent };
   }, [classStudents, attendanceByStudent]);
 
-  // ---- Hours for Individual / Group classes ----
+  // ---- Day fee for Individual / Group classes ----
   const isPrivate = isPrivateClass(currentClass);
-  const [hoursOverride, setHoursOverride] = useState<Record<string, number>>({});
+  const [feeOverride, setFeeOverride] = useState<Record<string, number>>({});
+  const [editingDayFee, setEditingDayFee] = useState(false);
+  const [dayFeeInput, setDayFeeInput] = useState('');
 
-  /** Session length for a class on the chosen date: calendar event, else the class's usual hours. */
-  const sessionHoursFor = (classId: string): number => {
+  /** Fee for a class on the chosen date: a change made today, else what was saved, else the class fee. */
+  const dayFeeFor = (classId: string): number => {
     const key = `${date}|${classId}`;
-    if (hoursOverride[key] !== undefined) return hoursOverride[key];
-    const mins = daySessions
-      .filter((x) => x.classId === classId)
-      .reduce((sum, x) => sum + (x.end.getTime() - x.start.getTime()) / 60000, 0);
-    if (mins > 0) return Math.round((mins / 60) * 4) / 4;
-    const cls = classes.find((c) => c.id === classId);
-    return cls?.default_hours ?? 1;
+    if (feeOverride[key] !== undefined) return feeOverride[key];
+    const saved = attendance.find(
+      (a) => a.class_id === classId && a.date === date && a.status === 'present' && a.fee != null
+    );
+    if (saved?.fee != null) return saved.fee;
+    return classes.find((c) => c.id === classId)?.daily_fee ?? 0;
   };
 
-  const hoursFromCalendar = daySessions.some((x) => x.classId === currentClass?.id);
-  const currentHours = currentClass ? sessionHoursFor(currentClass.id) : 1;
+  const currentDayFee = currentClass ? dayFeeFor(currentClass.id) : 0;
+  const usualFee = currentClass?.daily_fee ?? 0;
 
-  /** Hours to save with a present mark, or undefined for institute classes. */
-  const hoursForStudent = (s: Student): number | undefined => {
+  /** Fee to save with a present mark, or undefined for institute classes. */
+  const feeForStudent = (s: Student): number | undefined => {
     const cls = classes.find((c) => c.id === s.class_id);
-    return isPrivateClass(cls) ? sessionHoursFor(s.class_id) : undefined;
+    return isPrivateClass(cls) ? dayFeeFor(s.class_id) : undefined;
   };
 
-  const changeSessionHours = async (delta: number) => {
+  const saveDayFee = async (value: number) => {
     if (!currentClass) return;
-    const next = Math.max(0.25, Math.min(12, currentHours + delta));
-    setHoursOverride((prev) => ({ ...prev, [`${date}|${currentClass.id}`]: next }));
-    // Update students already marked present today.
+    const next = Math.max(0, Math.round(value));
+    setFeeOverride((prev) => ({ ...prev, [`${date}|${currentClass.id}`]: next }));
+    setEditingDayFee(false);
+    // Update students already marked present on this day.
     for (const st of classStudents) {
       const rec = attendanceByStudent.get(st.id);
       if (rec?.status === 'present') {
@@ -205,7 +207,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     if (rec?.status === 'present') {
       await onClearAttendance(s.id, date);
     } else {
-      await onMarkAttendance(s.id, s.class_id, date, 'present', 'tap', hoursForStudent(s));
+      await onMarkAttendance(s.id, s.class_id, date, 'present', 'tap', feeForStudent(s));
     }
   };
 
@@ -309,39 +311,84 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         onAddPrivateClass={onAddPrivateClass}
       />
 
-      {/* Session length (Individual / Group classes are charged by the hour) */}
+      {/* Fee for this day (Individual / Group classes are charged per class day) */}
       {isPrivate && currentClass && (
-        <div className="flex items-center justify-between gap-3 bg-surface rounded-2xl border border-slate-200 px-4 py-3 shadow-xs">
-          <div className="min-w-0">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Session length
-            </div>
-            <div className="text-xs text-slate-500">
-              {hoursFromCalendar ? 'From your calendar' : 'Usual hours'} · Rs.{' '}
-              {(currentClass.hourly_rate ?? 0).toLocaleString()}/hr
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => changeSessionHours(-0.5)}
-              aria-label="Less time"
-              className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 text-lg font-bold active:scale-95"
+        <div className="bg-surface rounded-2xl border border-slate-200 px-4 py-3 shadow-xs">
+          {editingDayFee ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveDayFee(Number(dayFeeInput) || 0);
+              }}
+              className="flex items-center gap-2"
             >
-              −
-            </button>
-            <span className="min-w-[4.5rem] text-center text-base font-extrabold text-slate-900">
-              {formatHours(currentHours)}
-            </span>
-            <button
-              type="button"
-              onClick={() => changeSessionHours(0.5)}
-              aria-label="More time"
-              className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 text-lg font-bold active:scale-95"
-            >
-              +
-            </button>
-          </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Fee for {formatReadableDate(date)}
+                </div>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={100}
+                  autoFocus
+                  value={dayFeeInput}
+                  onChange={(e) => setDayFeeInput(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-base font-bold"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingDayFee(false)}
+                className="self-end px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="self-end px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold"
+              >
+                Save
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Fee for this day
+                </div>
+                <div className="text-lg font-extrabold text-slate-900 leading-tight">
+                  Rs. {currentDayFee.toLocaleString()}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {currentDayFee === usualFee
+                    ? 'Usual agreed fee'
+                    : `Changed for today · usual Rs. ${usualFee.toLocaleString()}`}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {currentDayFee !== usualFee && (
+                  <button
+                    type="button"
+                    onClick={() => saveDayFee(usualFee)}
+                    className="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold"
+                  >
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDayFeeInput(String(currentDayFee));
+                    setEditingDayFee(true);
+                  }}
+                  className="px-3 py-2 rounded-xl bg-red-50 text-red-700 text-xs font-bold"
+                >
+                  Change
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -506,7 +553,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           date={date}
           month={currentMonth}
           onMarkPresent={async (stu) => {
-            await onMarkAttendance(stu.id, stu.class_id, date, 'present', 'qr', hoursForStudent(stu));
+            await onMarkAttendance(stu.id, stu.class_id, date, 'present', 'qr', feeForStudent(stu));
           }}
           onQuickPay={async (stu, cls, amount, cardType) => {
             await onRecordPayment(stu.id, cls.id, currentMonth, amount, cardType);

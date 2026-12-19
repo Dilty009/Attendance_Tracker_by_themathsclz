@@ -19,10 +19,8 @@ export interface ClassGroup {
   kind?: ClassKind | null;
   /** Display name for private classes, e.g. "Ayashi G11" or "GROUP CS - CM27". */
   name?: string | null;
-  /** Rs. per student per hour (private classes). */
-  hourly_rate?: number | null;
-  /** Usual session length in hours, used when the calendar has no event that day. */
-  default_hours?: number | null;
+  /** Private classes: fee per class day agreed with parents (Rs.). */
+  daily_fee?: number | null;
 }
 
 export interface Student {
@@ -44,8 +42,8 @@ export interface AttendanceRecord {
   status: AttendanceStatus;
   marked_via: MarkedVia;
   marked_at: string;
-  /** Hours attended (private classes only). */
-  hours?: number | null;
+  /** Private classes: fee for this day, when it differs from the class's daily fee. */
+  fee?: number | null;
 }
 
 export interface PaymentRecord {

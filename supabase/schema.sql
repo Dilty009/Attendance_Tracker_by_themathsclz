@@ -15,8 +15,7 @@ CREATE TABLE IF NOT EXISTS public.classes (
   day_of_week TEXT DEFAULT '',
   kind TEXT NOT NULL DEFAULT 'institute' CHECK (kind IN ('institute', 'private')),
   name TEXT,                 -- private classes, e.g. 'GROUP CS - CM27'
-  hourly_rate INTEGER,       -- private classes: Rs. per student per hour
-  default_hours NUMERIC(4,2) -- private classes: usual session length
+  daily_fee INTEGER          -- private classes: fee per class day agreed with parents
 );
 
 -- 2. Students Table
@@ -40,7 +39,7 @@ CREATE TABLE IF NOT EXISTS public.attendance (
   status TEXT NOT NULL CHECK (status IN ('present', 'absent')),
   marked_via TEXT NOT NULL DEFAULT 'tap' CHECK (marked_via IN ('tap', 'qr')),
   marked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  hours NUMERIC(4,2), -- private classes: hours attended
+  fee INTEGER, -- private classes: fee for this day
   UNIQUE(student_id, date)
 );
 

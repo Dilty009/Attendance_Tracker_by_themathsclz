@@ -18,8 +18,7 @@ ALTER TABLE public.classes DROP CONSTRAINT IF EXISTS classes_kind_check;
 ALTER TABLE public.classes
   ADD CONSTRAINT classes_kind_check CHECK (kind IN ('institute', 'private'));
 ALTER TABLE public.classes ADD COLUMN IF NOT EXISTS name TEXT;
-ALTER TABLE public.classes ADD COLUMN IF NOT EXISTS hourly_rate INTEGER;
-ALTER TABLE public.classes ADD COLUMN IF NOT EXISTS default_hours NUMERIC(4,2);
+ALTER TABLE public.classes ADD COLUMN IF NOT EXISTS daily_fee INTEGER; -- fee per class day
 
--- 3. Hours attended per day (used to work out hourly fees)
-ALTER TABLE public.attendance ADD COLUMN IF NOT EXISTS hours NUMERIC(4,2);
+-- 3. Fee charged for each day attended (private classes; can differ day to day)
+ALTER TABLE public.attendance ADD COLUMN IF NOT EXISTS fee INTEGER;
