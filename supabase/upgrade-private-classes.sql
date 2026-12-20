@@ -22,3 +22,20 @@ ALTER TABLE public.classes ADD COLUMN IF NOT EXISTS daily_fee INTEGER; -- fee pe
 
 -- 3. Fee charged for each day attended (private classes; can differ day to day)
 ALTER TABLE public.attendance ADD COLUMN IF NOT EXISTS fee INTEGER;
+
+-- 4. Classes that were on the timetable but not held (e.g. teacher unavailable)
+CREATE TABLE IF NOT EXISTS public.cancelled_classes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  class_id TEXT NOT NULL REFERENCES public.classes(id) ON DELETE CASCADE,
+  date TEXT NOT NULL, -- Format: YYYY-MM-DD
+  reason TEXT DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(class_id, date)
+);
+ALTER TABLE public.cancelled_classes ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Authenticated full access to cancelled_classes" ON public.cancelled_classes;
+CREATE POLICY "Authenticated full access to cancelled_classes"
+  ON public.cancelled_classes FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+-- Individual & Group classes are paid per class day: their payments use the
+-- class date (YYYY-MM-DD) in the "month" column, so no change is needed there.

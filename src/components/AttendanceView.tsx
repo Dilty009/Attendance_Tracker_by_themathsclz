@@ -1,18 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
+  CalendarX2,
   Check,
   CheckCircle2,
   MessageCircle,
   QrCode,
+  RotateCcw,
   UserCheck,
   UserX,
   X,
 } from 'lucide-react';
-import { expectedFeeFor, isPrivateClass } from '../utils/classes';
+import { expectedFeeFor, isPrivateClass, paymentKeyFor } from '../utils/classes';
+import { calculateExpectedFee } from '../data/defaultClasses';
 import {
   AttendanceRecord,
   AttendanceStatus,
+  CancelledClass,
   ClassGroup,
   FeeType,
   MarkedVia,
@@ -56,6 +60,11 @@ interface AttendanceViewProps {
   schedule: CalendarSchedule;
   onOpenCalendarSettings: () => void;
   onAddPrivateClass: () => void;
+  onEditPrivateClass: (classId: string) => void;
+  onRemovePayment: (studentId: string, month: string) => Promise<void>;
+  cancelled: CancelledClass[];
+  onCancelClass: (classId: string, date: string, reason?: string) => Promise<boolean>;
+  onRestoreClass: (classId: string, date: string) => Promise<void>;
   /** True when the teacher opened a specific class (e.g. from Home), so don't auto-switch. */
   keepSelection?: boolean;
 }
@@ -79,13 +88,29 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   schedule,
   onOpenCalendarSettings,
   onAddPrivateClass,
+  onEditPrivateClass,
+  onRemovePayment,
+  cancelled,
+  onCancelClass,
+  onRestoreClass,
   keepSelection = false,
 }) => {
   const [date, setDate] = useState<string>(getTodayISO());
   const [scannerOpen, setScannerOpen] = useState(false);
 
+  // Classes marked as "not held" on the chosen date
+  const notHeldIds = useMemo(
+    () => new Set(cancelled.filter((c) => c.date === date).map((c) => c.class_id)),
+    [cancelled, date]
+  );
+
   // Classes on the chosen date, from the teacher's calendar
   const daySessions = useMemo(() => schedule.sessionsOn(date), [schedule, date]);
+  // Only classes that are taking place, for opening the right class automatically
+  const heldSessions = useMemo(
+    () => daySessions.filter((s) => !s.classId || !notHeldIds.has(s.classId)),
+    [daySessions, notHeldIds]
+  );
 
   const pickSession = (session: CalendarSession) => {
     const cls = classes.find((c) => c.id === session.classId);
@@ -98,24 +123,24 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   // the first one for other days. Runs once per date, and never overrides a
   // class the teacher already chose that is on the timetable for that day.
   useEffect(() => {
-    if (lastAutoPick.date === date || daySessions.length === 0) return;
+    if (lastAutoPick.date === date || heldSessions.length === 0) return;
     const firstRun = lastAutoPick.date === null;
     lastAutoPick.date = date;
     const now = new Date();
-    const live = daySessions.find((s) => s.classId && s.start <= now && s.end >= now);
+    const live = heldSessions.find((s) => s.classId && s.start <= now && s.end >= now);
     if (keepSelection && firstRun) return;
     if (date === getTodayISO() && live) {
       if (live.classId !== selectedClassId) pickSession(live);
       return;
     }
-    if (daySessions.some((s) => s.classId === selectedClassId)) return;
+    if (heldSessions.some((s) => s.classId === selectedClassId)) return;
     const target =
       date === getTodayISO()
-        ? pickCurrentSession(daySessions)
-        : daySessions.find((s) => s.classId) ?? null;
+        ? pickCurrentSession(heldSessions)
+        : heldSessions.find((s) => s.classId) ?? null;
     if (target) pickSession(target);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, daySessions]);
+  }, [date, heldSessions]);
 
   const currentMonth = date.slice(0, 7); // YYYY-MM
 
@@ -143,13 +168,15 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     return map;
   }, [attendance, date]);
 
+  // Institute classes are paid monthly; Individual & Group classes per class day.
+  const payKey = paymentKeyFor(currentClass, date);
   const paidByStudent = useMemo(() => {
     const map = new Map<string, PaymentRecord>();
     for (const p of payments) {
-      if (p.month === currentMonth) map.set(p.student_id, p);
+      if (p.month === payKey) map.set(p.student_id, p);
     }
     return map;
-  }, [payments, currentMonth]);
+  }, [payments, payKey]);
 
   const summary = useMemo(() => {
     let present = 0;
@@ -228,12 +255,46 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     }
   };
 
+  /** Fee to collect now: this class day's fee (Individual & Group) or the month's fee. */
+  const feeDueNow = (s: Student, cls: ClassGroup | undefined = currentClass): number => {
+    if (!cls) return 0;
+    if (isPrivateClass(cls)) return calculateExpectedFee(dayFeeFor(cls.id), s.fee_type);
+    return expectedFeeFor(s, cls, currentMonth, attendance);
+  };
+
   const handleQuickPay = async (s: Student) => {
-    const expected = expectedFeeFor(s, currentClass, currentMonth, attendance);
+    const expected = feeDueNow(s);
+    if (isPrivate) {
+      // Daily fee collected at the class: one tap, undo by tapping again.
+      await onRecordPayment(s.id, s.class_id, date, expected, s.fee_type);
+      return;
+    }
     const confirmMsg = `Mark ${s.name} as PAID for ${currentMonth} (Rs. ${expected.toLocaleString()})?`;
     if (window.confirm(confirmMsg)) {
       await onRecordPayment(s.id, s.class_id, currentMonth, expected, s.fee_type);
     }
+  };
+
+  // ---- Class not held ----
+  const isNotHeld = !!currentClass && notHeldIds.has(currentClass.id);
+  const notHeldRecord = cancelled.find((c) => c.class_id === currentClass?.id && c.date === date);
+  const [askNotHeld, setAskNotHeld] = useState(false);
+  const [notHeldReason, setNotHeldReason] = useState('');
+  const markedCount = classStudents.filter((s) => attendanceByStudent.has(s.id)).length;
+  const paidCountToday = isPrivate ? classStudents.filter((s) => paidByStudent.has(s.id)).length : 0;
+
+  const confirmNotHeld = async () => {
+    if (!currentClass) return;
+    const ok = await onCancelClass(currentClass.id, date, notHeldReason.trim());
+    if (!ok) return;
+    // Nobody attended a class that didn't happen.
+    for (const s of classStudents) {
+      if (attendanceByStudent.has(s.id)) await onClearAttendance(s.id, date);
+      // Individual & Group: no fee for a class day that didn't happen.
+      if (isPrivate && paidByStudent.has(s.id)) await onRemovePayment(s.id, date);
+    }
+    setAskNotHeld(false);
+    setNotHeldReason('');
   };
 
   const handleSendAbsentWA = (s: Student) => {
@@ -253,6 +314,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
         onAddPrivateClass={onAddPrivateClass}
+        onEditPrivateClass={onEditPrivateClass}
       />
       </div>
     );
@@ -297,6 +359,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         attendance={attendance}
         date={date}
         selectedClassId={selectedClassId}
+        notHeldClassIds={notHeldIds}
         onPick={pickSession}
         onOpenSettings={onOpenCalendarSettings}
       />
@@ -309,7 +372,90 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
         onAddPrivateClass={onAddPrivateClass}
+        onEditPrivateClass={onEditPrivateClass}
       />
+
+      {/* Class not held (teacher unavailable etc.) */}
+      {isNotHeld ? (
+        <div className="bg-surface rounded-2xl border border-slate-300 p-5 text-center shadow-xs">
+          <span className="mx-auto h-12 w-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center">
+            <CalendarX2 className="w-6 h-6" />
+          </span>
+          <p className="mt-3 text-base font-extrabold text-slate-900">Class not held</p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {formatReadableDate(date)}
+            {notHeldRecord?.reason ? ` · ${notHeldRecord.reason}` : ''}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-2">
+            No attendance or fee is counted for this class on this day.
+          </p>
+          <button
+            type="button"
+            onClick={() => currentClass && onRestoreClass(currentClass.id, date)}
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold active:scale-95 transition"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Undo · class was held
+          </button>
+        </div>
+      ) : (
+      <>
+      {askNotHeld ? (
+        <div className="bg-surface rounded-2xl border border-slate-300 p-4 shadow-xs space-y-3">
+          <div className="flex items-start gap-2.5">
+            <CalendarX2 className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900">
+                Mark this class as not held on {formatReadableDate(date)}?
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {markedCount > 0
+                  ? `The ${markedCount} attendance ${markedCount === 1 ? 'mark' : 'marks'}${
+                      isPrivate && paidCountToday > 0 ? ' and day payments' : ''
+                    } for this day will be removed.`
+                  : 'You can undo this later.'}
+              </p>
+            </div>
+          </div>
+          <input
+            type="text"
+            value={notHeldReason}
+            onChange={(e) => setNotHeldReason(e.target.value)}
+            placeholder="Reason (optional), e.g. Personal leave"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none focus:bg-surface focus:border-blue-500"
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAskNotHeld(false);
+                setNotHeldReason('');
+              }}
+              className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={confirmNotHeld}
+              className="flex-1 py-2.5 rounded-xl bg-contrast text-on-contrast text-sm font-bold"
+            >
+              Mark not held
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex justify-end -mt-1">
+          <button
+            type="button"
+            onClick={() => setAskNotHeld(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
+          >
+            <CalendarX2 className="w-3.5 h-3.5" />
+            Class not held?
+          </button>
+        </div>
+      )}
 
       {/* Fee for this day (Individual / Group classes are charged per class day) */}
       {isPrivate && currentClass && (
@@ -491,7 +637,34 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                         <span className="text-[11px] font-mono text-slate-500">
                           {s.student_code}
                         </span>
-                        {isPaid ? (
+                        {isPrivate ? (
+                          s.fee_type === 'free' ? (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                              Free Card
+                            </span>
+                          ) : payment ? (
+                            <span
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onRemovePayment(s.id, date);
+                              }}
+                              title="Tap to undo"
+                              className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 cursor-pointer"
+                            >
+                              Paid Rs. {payment.amount.toLocaleString()} today ✓
+                            </span>
+                          ) : isPresent ? (
+                            <span
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleQuickPay(s);
+                              }}
+                              className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200 cursor-pointer hover:bg-red-200"
+                            >
+                              Rs. {feeDueNow(s).toLocaleString()} unpaid · Tap to Pay
+                            </span>
+                          ) : null
+                        ) : isPaid ? (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                             {s.fee_type === 'free' ? 'Free Card' : 'Fee Paid ✓'}
                           </span>
@@ -542,6 +715,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         </div>
       )}
 
+      </>
+      )}
+
       {/* QR Scanner Modal */}
       {scannerOpen && (
         <QRScannerModal
@@ -552,11 +728,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           selectedClassId={selectedClassId}
           date={date}
           month={currentMonth}
+          paymentKeyFor={(cls) => paymentKeyFor(cls, date)}
+          feeDueFor={(stu, cls) => feeDueNow(stu, cls)}
           onMarkPresent={async (stu) => {
             await onMarkAttendance(stu.id, stu.class_id, date, 'present', 'qr', feeForStudent(stu));
           }}
           onQuickPay={async (stu, cls, amount, cardType) => {
-            await onRecordPayment(stu.id, cls.id, currentMonth, amount, cardType);
+            await onRecordPayment(stu.id, cls.id, paymentKeyFor(cls, date), amount, cardType);
           }}
           onClose={() => setScannerOpen(false)}
         />

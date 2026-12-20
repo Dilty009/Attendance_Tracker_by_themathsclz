@@ -195,6 +195,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
         onAddPrivateClass={onAddPrivateClass}
+        onEditPrivateClass={onEditClass}
       />
       </div>
     );
@@ -210,6 +211,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
         onAddPrivateClass={onAddPrivateClass}
+        onEditPrivateClass={onEditClass}
       />
 
       {/* Class Summary Bar + Monthly Fee Setting */}

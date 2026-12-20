@@ -68,7 +68,7 @@ export const PrivateClassModal: React.FC<Props> = ({
             </span>
             <div>
               <h3 className="font-bold text-slate-900">
-                {existing ? 'Edit Class' : 'New Individual / Group Class'}
+                {existing ? 'Rename / Edit Class' : 'New Individual / Group Class'}
               </h3>
               <p className="text-xs text-slate-500">Charged per class day</p>
             </div>
@@ -96,7 +96,9 @@ export const PrivateClassModal: React.FC<Props> = ({
               className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-base"
             />
             <p className="text-[11px] text-slate-500 mt-1">
-              Use the same name as in your calendar, so it links automatically.
+              {existing
+                ? "Renaming keeps this class linked to its calendar events."
+                : "Use the same name as in your calendar, so it links automatically."}
             </p>
           </div>
 

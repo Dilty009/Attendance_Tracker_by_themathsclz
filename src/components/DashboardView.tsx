@@ -20,9 +20,10 @@ import {
   classTitle,
   expectedFeeFor,
   isPrivateClass,
+  privateMonthDays,
 } from '../utils/classes';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { AttendanceRecord, ClassGroup, PaymentRecord, Student, TabKey, Town } from '../types';
+import { AttendanceRecord, CancelledClass, ClassGroup, PaymentRecord, Student, TabKey, Town } from '../types';
 import { getCurrentMonthISO, getTodayISO } from '../utils/dates';
 import { formatMonthEnglish } from '../utils/whatsapp';
 import { CalendarSchedule } from '../hooks/useCalendarSchedule';
@@ -33,6 +34,7 @@ interface DashboardViewProps {
   students: Student[];
   attendance: AttendanceRecord[];
   payments: PaymentRecord[];
+  cancelled: CancelledClass[];
   onJumpToClass: (town: Town, classId: string, tab: TabKey) => void;
   onLoadSamples: () => Promise<void>;
   schedule: CalendarSchedule;
@@ -45,6 +47,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   students,
   attendance,
   payments,
+  cancelled,
   onJumpToClass,
   onLoadSamples,
   schedule,
@@ -56,16 +59,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const stats = useMemo(() => {
     const classMap = new Map(classes.map((c) => [c.id, c]));
-    const monthPayments = payments.filter((p) => p.month === currentMonth);
-    const paidStudentIds = new Set(monthPayments.map((p) => p.student_id));
+    // Monthly payments (YYYY-MM) plus class-day payments (YYYY-MM-DD) this month
+    const monthPayments = payments.filter((p) => p.month.slice(0, 7) === currentMonth);
+    const paidStudentIds = new Set(
+      monthPayments.filter((p) => p.month.length === 7).map((p) => p.student_id)
+    );
 
     const collected = monthPayments.reduce((sum, p) => sum + p.amount, 0);
     let pending = 0;
     let unpaidCount = 0;
 
     for (const s of students) {
-      if (s.fee_type === 'free' || paidStudentIds.has(s.id)) continue;
+      if (s.fee_type === 'free') continue;
       const cls = classMap.get(s.class_id);
+      if (cls && isPrivateClass(cls)) {
+        const { due } = privateMonthDays(s, cls, currentMonth, attendance, payments);
+        pending += due;
+        if (due > 0) unpaidCount++;
+        continue;
+      }
+      if (paidStudentIds.has(s.id)) continue;
       if (cls) {
         const due = expectedFeeFor(s, cls, currentMonth, attendance);
         pending += due;
@@ -198,8 +211,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <ul className="divide-y divide-slate-100">
               {todaySessions.map((s) => {
                 const cls = s.classId ? classes.find((c) => c.id === s.classId) : undefined;
-                const live = s.start <= now && s.end >= now;
-                const done = s.end < now;
+                const notHeld = !!cls && cancelled.some((c) => c.class_id === cls.id && c.date === today);
+                const live = !notHeld && s.start <= now && s.end >= now;
+                const done = notHeld || s.end < now;
                 const marked = cls
                   ? attendance.filter((a) => a.class_id === cls.id && a.date === today).length
                   : 0;
@@ -228,9 +242,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-bold text-slate-900 truncate">
+                          <span
+                            className={`text-sm font-bold text-slate-900 truncate ${notHeld ? 'line-through' : ''}`}
+                          >
                             {cls ? classShortLabel(cls) : s.title}
                           </span>
+                          {notHeld && (
+                            <span className="text-[10px] font-extrabold uppercase text-slate-600 bg-slate-200 rounded-full px-1.5 py-0.5 shrink-0">
+                              Not held
+                            </span>
+                          )}
                           {live && (
                             <span className="text-[10px] font-extrabold uppercase text-white bg-red-600 rounded-full px-1.5 py-0.5">
                               Now
@@ -238,7 +259,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           )}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {cls ? `${marked}/${total} marked` : 'Not linked to a class · tap to link'}
+                          {notHeld
+                            ? 'Marked as not held today'
+                            : cls
+                              ? `${marked}/${total} marked`
+                              : 'Not linked to a class · tap to link'}
                         </div>
                       </div>
                       <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />

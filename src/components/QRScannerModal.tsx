@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { Camera, CheckCircle2, CreditCard, Keyboard, X, AlertCircle } from 'lucide-react';
-import { classShortLabel, expectedFeeFor } from '../utils/classes';
+import { classShortLabel, isPrivateClass } from '../utils/classes';
 import { AttendanceRecord, ClassGroup, FeeType, PaymentRecord, Student } from '../types';
 
 interface QRScannerModalProps {
@@ -12,6 +12,10 @@ interface QRScannerModalProps {
   selectedClassId: string;
   date: string;
   month: string;
+  /** Payment key for a class on this date (month, or the day for Individual & Group). */
+  paymentKeyFor: (cls: ClassGroup) => string;
+  /** Fee to collect now for a student. */
+  feeDueFor: (student: Student, cls: ClassGroup) => number;
   onMarkPresent: (student: Student) => Promise<void>;
   onQuickPay: (student: Student, cls: ClassGroup, amount: number, cardType: FeeType) => Promise<void>;
   onClose: () => void;
@@ -53,6 +57,8 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
   selectedClassId,
   date,
   month,
+  paymentKeyFor,
+  feeDueFor,
   onMarkPresent,
   onQuickPay,
   onClose,
@@ -87,8 +93,9 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
     await onMarkPresent(student);
     playBeep();
 
-    const paidRecord = payments.find((p) => p.student_id === student.id && p.month === month);
-    const expectedFee = cls ? expectedFeeFor(student, cls, month, attendance) : 0;
+    const key = cls ? paymentKeyFor(cls) : month;
+    const paidRecord = payments.find((p) => p.student_id === student.id && p.month === key);
+    const expectedFee = cls ? feeDueFor(student, cls) : 0;
     const isPaid = Boolean(paidRecord) || student.fee_type === 'free';
 
     const classWarning =
@@ -214,12 +221,12 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       {feedback.isPaid ? (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                          {month} Fee: PAID ✓
+                          {feedback.cls && isPrivateClass(feedback.cls) ? "Today's fee" : `${month} Fee`}: PAID ✓
                         </span>
                       ) : (
                         <>
                           <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/25 text-white/80 border border-red-400/40">
-                            {month} Fee: UNPAID (Rs. {feedback.expectedFee?.toLocaleString()})
+                            {feedback.cls && isPrivateClass(feedback.cls) ? "Today's fee" : `${month} Fee`}: UNPAID (Rs. {feedback.expectedFee?.toLocaleString()})
                           </span>
                           <button
                             type="button"
