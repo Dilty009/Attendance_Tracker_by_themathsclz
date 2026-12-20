@@ -1,5 +1,5 @@
 import { calculateExpectedFee } from '../data/defaultClasses';
-import { AttendanceRecord, ClassGroup, Student, Town } from '../types';
+import { AttendanceRecord, ClassGroup, PaymentRecord, Student, Town } from '../types';
 
 /** Where each section's classes are held. */
 export const SECTIONS: Record<Town, { title: string; subtitle: string }> = {
@@ -51,6 +51,55 @@ export function daysInMonth(
     total += a.fee ?? cls.daily_fee ?? 0;
   }
   return { days, total };
+}
+
+/** Payment key: the month for institute classes, the class day for Individual & Group. */
+export function paymentKeyFor(cls: ClassGroup | undefined, date: string): string {
+  return isPrivateClass(cls) ? date : date.slice(0, 7);
+}
+
+export interface ClassDay {
+  date: string; // YYYY-MM-DD
+  fee: number; // after half / free card
+  attended: boolean;
+  payment?: PaymentRecord;
+}
+
+/**
+ * Individual & Group classes are paid per class day. Lists the days in a month a student
+ * attended (or paid for), with each day's fee and payment, and the totals.
+ */
+export function privateMonthDays(
+  student: Student,
+  cls: ClassGroup,
+  month: string,
+  attendance: AttendanceRecord[],
+  payments: PaymentRecord[]
+): { days: ClassDay[]; total: number; paid: number; due: number; unpaid: ClassDay[] } {
+  const byDate = new Map<string, ClassDay>();
+  for (const a of attendance) {
+    if (a.student_id !== student.id || a.status !== 'present' || !a.date.startsWith(month)) continue;
+    byDate.set(a.date, {
+      date: a.date,
+      fee: calculateExpectedFee(a.fee ?? cls.daily_fee ?? 0, student.fee_type),
+      attended: true,
+    });
+  }
+  for (const p of payments) {
+    if (p.student_id !== student.id || p.month.length !== 10 || !p.month.startsWith(month)) continue;
+    const day = byDate.get(p.month) ?? { date: p.month, fee: p.amount, attended: false };
+    day.payment = p;
+    byDate.set(p.month, day);
+  }
+  const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  const unpaid = days.filter((d) => !d.payment && d.fee > 0);
+  return {
+    days,
+    total: days.reduce((s, d) => s + (d.attended ? d.fee : 0), 0),
+    paid: days.reduce((s, d) => s + (d.payment?.amount ?? 0), 0),
+    due: unpaid.reduce((s, d) => s + d.fee, 0),
+    unpaid,
+  };
 }
 
 /**

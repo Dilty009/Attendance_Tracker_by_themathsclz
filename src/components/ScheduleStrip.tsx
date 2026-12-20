@@ -14,6 +14,8 @@ interface Props {
   attendance: AttendanceRecord[];
   date: string;
   selectedClassId: string;
+  /** Classes marked as not held on this date. */
+  notHeldClassIds: Set<string>;
   onPick: (session: CalendarSession) => void;
   onOpenSettings: () => void;
 }
@@ -28,6 +30,7 @@ export const ScheduleStrip: React.FC<Props> = ({
   attendance,
   date,
   selectedClassId,
+  notHeldClassIds,
   onPick,
   onOpenSettings,
 }) => {
@@ -81,8 +84,9 @@ export const ScheduleStrip: React.FC<Props> = ({
           {sessions.map((s) => {
             const cls = s.classId ? classMap.get(s.classId) : undefined;
             const active = !!cls && cls.id === selectedClassId;
-            const live = s.start <= now && s.end >= now;
-            const done = s.end < now;
+            const notHeld = !!cls && notHeldClassIds.has(cls.id);
+            const live = !notHeld && s.start <= now && s.end >= now;
+            const done = notHeld || s.end < now;
             const total = cls ? students.filter((st) => st.class_id === cls.id).length : 0;
             const marked = cls
               ? attendance.filter((a) => a.class_id === cls.id && a.date === date).length
@@ -112,7 +116,9 @@ export const ScheduleStrip: React.FC<Props> = ({
                     {formatTimeRange(s)}
                   </span>
                 </div>
-                <div className="text-sm font-extrabold mt-0.5 truncate max-w-[12rem]">
+                <div
+                  className={`text-sm font-extrabold mt-0.5 truncate max-w-[12rem] ${notHeld ? 'line-through' : ''}`}
+                >
                   {cls ? classShortLabel(cls) : s.title || '(no title)'}
                 </div>
                 <div
@@ -120,7 +126,7 @@ export const ScheduleStrip: React.FC<Props> = ({
                     active ? 'opacity-70' : cls ? 'text-slate-500' : 'text-amber-800'
                   }`}
                 >
-                  {cls ? `${marked}/${total} marked` : 'Tap to link a class'}
+                  {notHeld ? 'Not held' : cls ? `${marked}/${total} marked` : 'Tap to link a class'}
                 </div>
               </button>
             );

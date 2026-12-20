@@ -56,6 +56,14 @@ export function App() {
 
   const handleSaveClass = async (cls: ClassGroup): Promise<boolean> => {
     if (editingClass) {
+      // Renamed: keep the calendar events with the old name linked to this class.
+      const oldName = editingClass.name?.trim();
+      if (oldName && cls.name && oldName !== cls.name) {
+        const usesOldName = schedule.sessions.some(
+          (s) => s.classId === cls.id && s.title.trim().toLowerCase() === oldName.toLowerCase()
+        );
+        if (usesOldName) schedule.linkTitle(oldName, cls.id);
+      }
       await store.updateClass(cls.id, {
         name: cls.name,
         subject: cls.subject,
@@ -209,6 +217,7 @@ export function App() {
                 students={store.students}
                 attendance={store.attendance}
                 payments={store.payments}
+                cancelled={store.cancelled}
                 onJumpToClass={handleJumpToClass}
                 onLoadSamples={store.loadSampleStudents}
                 schedule={schedule}
@@ -233,6 +242,11 @@ export function App() {
                 schedule={schedule}
                 onOpenCalendarSettings={() => setCalendarOpen(true)}
                 onAddPrivateClass={openNewPrivateClass}
+                onEditPrivateClass={(classId) => setClassEditor({ classId })}
+                onRemovePayment={store.removePayment}
+                cancelled={store.cancelled}
+                onCancelClass={store.cancelClass}
+                onRestoreClass={store.restoreClass}
                 keepSelection={keepSelection}
               />
             )}
@@ -250,6 +264,7 @@ export function App() {
                 onRemovePayment={store.removePayment}
                 attendance={store.attendance}
                 onAddPrivateClass={openNewPrivateClass}
+                onEditPrivateClass={(classId) => setClassEditor({ classId })}
               />
             )}
 

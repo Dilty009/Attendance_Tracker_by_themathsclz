@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id UUID NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
   class_id TEXT NOT NULL REFERENCES public.classes(id) ON DELETE CASCADE,
-  month TEXT NOT NULL, -- Format: YYYY-MM
+  month TEXT NOT NULL, -- Format: YYYY-MM (Individual & Group: class day YYYY-MM-DD)
   amount INTEGER NOT NULL DEFAULT 0,
   card_type TEXT NOT NULL DEFAULT 'full' CHECK (card_type IN ('full', 'half', 'free')),
   paid_at TEXT NOT NULL, -- Format: YYYY-MM-DD
@@ -57,6 +57,16 @@ CREATE TABLE IF NOT EXISTS public.payments (
 );
 
 -- Indexes for fast mobile queries
+-- Classes that were on the timetable but not held
+CREATE TABLE IF NOT EXISTS public.cancelled_classes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  class_id TEXT NOT NULL REFERENCES public.classes(id) ON DELETE CASCADE,
+  date TEXT NOT NULL, -- Format: YYYY-MM-DD
+  reason TEXT DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(class_id, date)
+);
+
 CREATE INDEX IF NOT EXISTS idx_students_class_id ON public.students(class_id);
 CREATE INDEX IF NOT EXISTS idx_attendance_class_date ON public.attendance(class_id, date);
 CREATE INDEX IF NOT EXISTS idx_payments_class_month ON public.payments(class_id, month);
@@ -66,6 +76,7 @@ ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cancelled_classes ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Authenticated full access to classes"
   ON public.classes FOR ALL TO authenticated USING (true) WITH CHECK (true);
@@ -78,6 +89,9 @@ CREATE POLICY "Authenticated full access to attendance"
 
 CREATE POLICY "Authenticated full access to payments"
   ON public.payments FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY "Authenticated full access to cancelled_classes"
+  ON public.cancelled_classes FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
 -- Seed the 14 default classes
 INSERT INTO public.classes (id, town, town_si, grade, subject, subject_si, monthly_fee) VALUES

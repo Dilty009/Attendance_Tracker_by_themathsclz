@@ -46,11 +46,23 @@ export interface AttendanceRecord {
   fee?: number | null;
 }
 
+/** A class that was on the timetable but did not take place on a date. */
+export interface CancelledClass {
+  id: string;
+  class_id: string;
+  date: string; // YYYY-MM-DD
+  reason?: string;
+}
+
+/**
+ * Institute classes: one payment per month (month = YYYY-MM).
+ * Individual & Group classes: one payment per class day (month = YYYY-MM-DD).
+ */
 export interface PaymentRecord {
   id: string;
   student_id: string;
   class_id: string;
-  month: string; // YYYY-MM
+  month: string; // YYYY-MM, or YYYY-MM-DD for a class-day payment
   amount: number;
   card_type: FeeType;
   paid_at: string; // YYYY-MM-DD

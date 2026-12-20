@@ -4,6 +4,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   AttendanceRecord,
   AttendanceStatus,
+  CancelledClass,
   ClassGroup,
   FeeType,
   MarkedVia,
@@ -17,6 +18,7 @@ const STORAGE_KEYS = {
   students: 'classtrack_students_v1',
   attendance: 'classtrack_attendance_v1',
   payments: 'classtrack_payments_v1',
+  cancelled: 'classtrack_cancelled_v1',
 };
 
 function readLS<T>(key: string, fallback: T): T {
@@ -37,11 +39,11 @@ function writeLS<T>(key: string, value: T): void {
 }
 
 const UPGRADE_HINT =
-  'The database needs a one-time upgrade for Individual & Group classes. Run supabase/upgrade-private-classes.sql in the Supabase SQL Editor.';
+  'The database needs a one-time upgrade. Run supabase/upgrade-private-classes.sql in the Supabase SQL Editor (safe to run again).';
 
 /** Friendlier message when the Supabase upgrade script hasn't been run yet. */
 function dbErrorMessage(err: { message: string; code?: string }): string {
-  if (err.code === '42703' || err.code === '23514' || /daily_fee|"kind"|"name"|'fee'|"fee"/.test(err.message)) {
+  if (err.code === '42703' || err.code === '23514' || err.code === '42P01' || err.code === 'PGRST205' || /cancelled_classes/.test(err.message) || /daily_fee|"kind"|"name"|'fee'|"fee"/.test(err.message)) {
     return UPGRADE_HINT;
   }
   return err.message;
@@ -67,6 +69,9 @@ export function useClassStore(isAuthenticated: boolean) {
   const [payments, setPayments] = useState<PaymentRecord[]>(() =>
     isSupabaseConfigured ? [] : readLS(STORAGE_KEYS.payments, [])
   );
+  const [cancelled, setCancelled] = useState<CancelledClass[]>(() =>
+    isSupabaseConfigured ? [] : readLS(STORAGE_KEYS.cancelled, [])
+  );
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,6 +92,10 @@ export function useClassStore(isAuthenticated: boolean) {
     if (!isSupabaseConfigured) writeLS(STORAGE_KEYS.payments, payments);
   }, [payments]);
 
+  useEffect(() => {
+    if (!isSupabaseConfigured) writeLS(STORAGE_KEYS.cancelled, cancelled);
+  }, [cancelled]);
+
   // Load everything from Supabase when configured & authenticated
   const refreshFromSupabase = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase || !isAuthenticated) {
@@ -96,11 +105,13 @@ export function useClassStore(isAuthenticated: boolean) {
     setLoading(true);
     setError(null);
     try {
-      const [clsRes, stuRes, attRes, payRes] = await Promise.all([
+      const [clsRes, stuRes, attRes, payRes, canRes] = await Promise.all([
         supabase.from('classes').select('*').order('town').order('grade'),
         supabase.from('students').select('*').order('name'),
         supabase.from('attendance').select('*'),
         supabase.from('payments').select('*'),
+        // Table added by the upgrade script; the app keeps working without it.
+        supabase.from('cancelled_classes').select('*'),
       ]);
 
       if (clsRes.error) throw clsRes.error;
@@ -112,6 +123,7 @@ export function useClassStore(isAuthenticated: boolean) {
       setStudents((stuRes.data as Student[]) ?? []);
       setAttendance((attRes.data as AttendanceRecord[]) ?? []);
       setPayments((payRes.data as PaymentRecord[]) ?? []);
+      setCancelled(canRes.error ? [] : ((canRes.data as CancelledClass[]) ?? []));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load data from Supabase');
     } finally {
@@ -174,6 +186,7 @@ export function useClassStore(isAuthenticated: boolean) {
       setStudents((prev) => prev.filter((st) => st.class_id !== classId));
       setAttendance((prev) => prev.filter((a) => !studentIds.has(a.student_id)));
       setPayments((prev) => prev.filter((p) => !studentIds.has(p.student_id)));
+      setCancelled((prev) => prev.filter((c) => c.class_id !== classId));
       if (isSupabaseConfigured && supabase) {
         const { error: err } = await supabase.from('classes').delete().eq('id', classId);
         if (err) setError(err.message);
@@ -400,6 +413,36 @@ export function useClassStore(isAuthenticated: boolean) {
     }
   }, []);
 
+  /** Marks a class as not held on a date. */
+  const cancelClass = useCallback(async (classId: string, date: string, reason = '') => {
+    const rec: CancelledClass = { id: makeId(), class_id: classId, date, reason };
+    setCancelled((prev) => [...prev.filter((c) => !(c.class_id === classId && c.date === date)), rec]);
+    if (isSupabaseConfigured && supabase) {
+      const { error: err } = await supabase
+        .from('cancelled_classes')
+        .upsert({ class_id: classId, date, reason }, { onConflict: 'class_id,date' });
+      if (err) {
+        setCancelled((prev) => prev.filter((c) => !(c.class_id === classId && c.date === date)));
+        setError(dbErrorMessage(err));
+        return false;
+      }
+    }
+    return true;
+  }, []);
+
+  /** Undo "not held". */
+  const restoreClass = useCallback(async (classId: string, date: string) => {
+    setCancelled((prev) => prev.filter((c) => !(c.class_id === classId && c.date === date)));
+    if (isSupabaseConfigured && supabase) {
+      const { error: err } = await supabase
+        .from('cancelled_classes')
+        .delete()
+        .eq('class_id', classId)
+        .eq('date', date);
+      if (err) setError(dbErrorMessage(err));
+    }
+  }, []);
+
   const loadSampleStudents = useCallback(async () => {
     const samples: Array<{ name: string; class_id: string; parent_whatsapp: string; fee_type: FeeType }> = [
       { name: 'Kasun Perera', class_id: 'ja-ela-g10', parent_whatsapp: '0771234567', fee_type: 'full' },
@@ -419,6 +462,7 @@ export function useClassStore(isAuthenticated: boolean) {
     students,
     attendance,
     payments,
+    cancelled,
     loading,
     error,
     setError,
@@ -434,6 +478,8 @@ export function useClassStore(isAuthenticated: boolean) {
     clearAttendance,
     recordPayment,
     removePayment,
+    cancelClass,
+    restoreClass,
     loadSampleStudents,
   };
 }
