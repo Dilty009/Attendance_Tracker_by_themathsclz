@@ -94,3 +94,44 @@ export function buildFeeReminderMessage(
     `ස්තූතියි!`,
   ].join('\n');
 }
+
+/** "2026-12-06" -> "12/06"; several dates joined with commas. */
+function formatDaysShort(dates: string[]): string {
+  return dates.map((d) => `${d.slice(5, 7)}/${d.slice(8, 10)}`).join(', ');
+}
+
+/** Receipt for Individual & Group classes, which are paid per class day. */
+export function buildDayReceiptMessage(
+  student: Student,
+  cls: ClassGroup,
+  dates: string[],
+  amount: number
+): string {
+  const when =
+    dates.length === 1
+      ? `${dates[0]} දින පන්තියේ`
+      : `පන්ති දින ${dates.length}ක (${formatDaysShort(dates)})`;
+  return [
+    `ආයුබෝවන්,`,
+    `${student.name} (${classDescriptorSi(cls)}) සඳහා ${when} ගාස්තුව රු. ${amount.toLocaleString()} සාර්ථකව ගෙවා ඇත.`,
+    `ස්තූතියි!`,
+  ].join('\n');
+}
+
+/** Reminder for unpaid class days (Individual & Group classes). */
+export function buildDayReminderMessage(
+  student: Student,
+  cls: ClassGroup,
+  dates: string[],
+  amount: number
+): string {
+  const when =
+    dates.length === 1
+      ? `${dates[0]} දින පන්තියේ`
+      : `පන්ති දින ${dates.length}ක (${formatDaysShort(dates)})`;
+  return [
+    `ආයුබෝවන්,`,
+    `${student.name} (${classDescriptorSi(cls)}) සඳහා ${when} ගාස්තුව රු. ${amount.toLocaleString()} තවමත් ගෙවා නොමැති බව කාරුණිකව සිහිපත් කරමු.`,
+    `ස්තූතියි!`,
+  ].join('\n');
+}

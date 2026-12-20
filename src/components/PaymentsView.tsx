@@ -9,10 +9,12 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { daysInMonth, expectedFeeFor, isPrivateClass } from '../utils/classes';
+import { ClassDay, expectedFeeFor, isPrivateClass, privateMonthDays } from '../utils/classes';
 import { AttendanceRecord, ClassGroup, FeeType, PaymentRecord, Student, Town } from '../types';
 import { getCurrentMonthISO, shiftMonth } from '../utils/dates';
 import {
+  buildDayReceiptMessage,
+  buildDayReminderMessage,
   buildFeeReminderMessage,
   buildPaymentReceiptMessage,
   formatMonthEnglish,
@@ -39,6 +41,7 @@ interface PaymentsViewProps {
   ) => Promise<void>;
   onRemovePayment: (studentId: string, month: string) => Promise<void>;
   onAddPrivateClass: () => void;
+  onEditPrivateClass: (classId: string) => void;
 }
 
 export const PaymentsView: React.FC<PaymentsViewProps> = ({
@@ -53,6 +56,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   onRecordPayment,
   onRemovePayment,
   onAddPrivateClass,
+  onEditPrivateClass,
 }) => {
   const [month, setMonth] = useState<string>(getCurrentMonthISO());
   const [filter, setFilter] = useState<'all' | 'unpaid' | 'paid'>('all');
@@ -80,6 +84,24 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     [students, selectedClassId]
   );
 
+  const isPrivate = isPrivateClass(currentClass);
+
+  // Individual & Group classes: each class day is paid separately.
+  const dayInfo = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof privateMonthDays>>();
+    if (!isPrivate || !currentClass) return map;
+    for (const s of classStudents) {
+      map.set(s.id, privateMonthDays(s, currentClass, month, attendance, payments));
+    }
+    return map;
+  }, [isPrivate, currentClass, classStudents, month, attendance, payments]);
+
+  const isSettled = (s: Student): boolean => {
+    if (s.fee_type === 'free') return true;
+    if (isPrivate) return (dayInfo.get(s.id)?.due ?? 0) === 0;
+    return paymentByStudent.has(s.id);
+  };
+
   const paymentByStudent = useMemo(() => {
     const map = new Map<string, PaymentRecord>();
     for (const p of payments) {
@@ -93,6 +115,13 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     let pending = 0;
     let paidCount = 0;
     for (const s of classStudents) {
+      if (isPrivate) {
+        const info = dayInfo.get(s.id);
+        collected += info?.paid ?? 0;
+        pending += s.fee_type === 'free' ? 0 : info?.due ?? 0;
+        if (isSettled(s)) paidCount++;
+        continue;
+      }
       const rec = paymentByStudent.get(s.id);
       if (rec) {
         collected += rec.amount;
@@ -105,16 +134,17 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     }
     return { collected, pending, paidCount, total: classStudents.length };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classStudents, paymentByStudent, currentClass, attendance, month]);
+  }, [classStudents, paymentByStudent, currentClass, attendance, month, dayInfo]);
 
   const visibleStudents = useMemo(() => {
     return classStudents.filter((s) => {
-      const isPaid = paymentByStudent.has(s.id) || s.fee_type === 'free';
+      const isPaid = isSettled(s);
       if (filter === 'paid') return isPaid;
       if (filter === 'unpaid') return !isPaid;
       return true;
     });
-  }, [classStudents, paymentByStudent, filter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classStudents, paymentByStudent, filter, dayInfo]);
 
   const openPayModal = (s: Student) => {
     setPayingStudent(s);
@@ -161,6 +191,36 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     openWhatsApp(s.parent_whatsapp, msg);
   };
 
+  // ---- Per-day payments (Individual & Group) ----
+  const payDays = async (s: Student, days: ClassDay[]) => {
+    for (const d of days) {
+      await onRecordPayment(s.id, s.class_id, d.date, d.fee, s.fee_type);
+    }
+  };
+
+  const undoDay = async (s: Student, d: ClassDay) => {
+    if (window.confirm(`Undo the ${d.date} payment for ${s.name}?`)) {
+      await onRemovePayment(s.id, d.date);
+    }
+  };
+
+  const sendDayReceipt = (s: Student, days: ClassDay[]) => {
+    const paid = days.filter((d) => d.payment);
+    const amount = paid.reduce((sum, d) => sum + (d.payment?.amount ?? 0), 0);
+    openWhatsApp(
+      s.parent_whatsapp,
+      buildDayReceiptMessage(s, currentClass, paid.map((d) => d.date), amount)
+    );
+  };
+
+  const sendDayReminder = (s: Student, unpaid: ClassDay[]) => {
+    const amount = unpaid.reduce((sum, d) => sum + d.fee, 0);
+    openWhatsApp(
+      s.parent_whatsapp,
+      buildDayReminderMessage(s, currentClass, unpaid.map((d) => d.date), amount)
+    );
+  };
+
   const handleSendReminder = (s: Student) => {
     const expected = feeFor(s);
     const msg = buildFeeReminderMessage(s, currentClass, month, expected);
@@ -179,6 +239,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
         onAddPrivateClass={onAddPrivateClass}
+        onEditPrivateClass={onEditPrivateClass}
       />
       </div>
     );
@@ -194,6 +255,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
         onAddPrivateClass={onAddPrivateClass}
+        onEditPrivateClass={onEditPrivateClass}
       />
 
       {/* Month Picker */}
@@ -271,12 +333,24 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
       ) : (
         <div className="grid gap-2.5 md:grid-cols-2">
           {visibleStudents.map((s) => {
+            if (isPrivate) {
+              const info = dayInfo.get(s.id);
+              if (!info) return null;
+              return (
+                <PrivateDaysCard
+                  key={s.id}
+                  student={s}
+                  info={info}
+                  onPayDays={(days) => payDays(s, days)}
+                  onUndoDay={(d) => undoDay(s, d)}
+                  onReceipt={() => sendDayReceipt(s, info.days)}
+                  onReminder={() => sendDayReminder(s, info.unpaid)}
+                />
+              );
+            }
             const rec = paymentByStudent.get(s.id);
             const isFree = s.fee_type === 'free';
             const expected = feeFor(s);
-            const days = isPrivateClass(currentClass)
-              ? daysInMonth(s.id, currentClass, month, attendance)
-              : null;
 
             return (
               <div
@@ -317,12 +391,6 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                         </span>
                       )}
                     </div>
-                    {days !== null && (
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {days.days} {days.days === 1 ? 'class day' : 'class days'} this month · Rs.{' '}
-                        {days.total.toLocaleString()}
-                      </div>
-                    )}
                   </div>
 
                   {rec ? (
@@ -466,6 +534,140 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               </button>
             </form>
           </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+function formatDay(date: string): string {
+  const d = new Date(`${date}T00:00:00`);
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+/** Individual & Group student: each class day this month, paid or not. */
+const PrivateDaysCard: React.FC<{
+  student: Student;
+  info: ReturnType<typeof privateMonthDays>;
+  onPayDays: (days: ClassDay[]) => Promise<void>;
+  onUndoDay: (day: ClassDay) => Promise<void>;
+  onReceipt: () => void;
+  onReminder: () => void;
+}> = ({ student: s, info, onPayDays, onUndoDay, onReceipt, onReminder }) => {
+  const isFree = s.fee_type === 'free';
+  const settled = isFree || info.due === 0;
+  const paidDays = info.days.filter((d) => d.payment);
+
+  return (
+    <div
+      className={`rounded-2xl border p-3.5 shadow-xs ${
+        settled && info.days.length > 0
+          ? 'bg-emerald-50/50 border-emerald-200'
+          : 'bg-surface border-slate-200/80'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-bold text-slate-900 text-sm truncate">{s.name}</span>
+            {s.fee_type === 'half' && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                Half Card
+              </span>
+            )}
+            {isFree && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
+                Free Card
+              </span>
+            )}
+          </div>
+          <div className="text-xs text-slate-500 mt-1">
+            <span className="font-mono text-slate-600">{s.student_code}</span>
+            {' · '}
+            {info.days.length === 0 ? (
+              <span>No class days this month</span>
+            ) : isFree ? (
+              <span className="text-purple-700 font-semibold">Exempt (Free Card)</span>
+            ) : info.due > 0 ? (
+              <span className="text-red-600 font-semibold">
+                Due: Rs. {info.due.toLocaleString()}
+              </span>
+            ) : (
+              <span className="text-emerald-700 font-semibold">All class days paid</span>
+            )}
+          </div>
+          {info.days.length > 0 && (
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              {info.days.length} {info.days.length === 1 ? 'class day' : 'class days'} · Paid Rs.{' '}
+              {info.paid.toLocaleString()}
+            </div>
+          )}
+        </div>
+        {settled && info.days.length > 0 && (
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+        )}
+      </div>
+
+      {info.days.length > 0 && !isFree && (
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {info.days.map((d) => (
+            <button
+              key={d.date}
+              type="button"
+              onClick={() => (d.payment ? onUndoDay(d) : onPayDays([d]))}
+              title={d.payment ? 'Paid · tap to undo' : 'Tap to mark this day paid'}
+              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1 transition active:scale-95 ${
+                d.payment
+                  ? 'bg-emerald-100 border-emerald-200 text-emerald-800'
+                  : 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100'
+              }`}
+            >
+              {d.payment ? <CheckCircle2 className="w-3.5 h-3.5" /> : <CreditCard className="w-3.5 h-3.5" />}
+              <span>{formatDay(d.date)}</span>
+              <span className="opacity-70">
+                Rs. {(d.payment?.amount ?? d.fee).toLocaleString()}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {info.days.length > 0 && !isFree && (
+        <div className="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center gap-2">
+          {info.unpaid.length > 0 ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onPayDays(info.unpaid)}
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold active:scale-95 transition"
+              >
+                <CreditCard className="w-3.5 h-3.5" />
+                <span>
+                  {info.unpaid.length === 1 ? 'Mark Paid' : `Mark all ${info.unpaid.length} paid`} (Rs.{' '}
+                  {info.due.toLocaleString()})
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={onReminder}
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-surface hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold active:scale-95 transition"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>Fee Reminder</span>
+              </button>
+            </>
+          ) : (
+            paidDays.length > 0 && (
+              <button
+                type="button"
+                onClick={onReceipt}
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-contrast text-on-contrast text-xs font-semibold active:scale-95 transition"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>WhatsApp Receipt</span>
+              </button>
+            )
+          )}
         </div>
       )}
     </div>

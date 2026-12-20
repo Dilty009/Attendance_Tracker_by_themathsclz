@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, Plus, UsersRound } from 'lucide-react';
+import { Building2, Pencil, Plus, UsersRound } from 'lucide-react';
 import { ClassGroup, Town } from '../types';
 import { SECTIONS, SECTION_ORDER, isPrivateClass } from '../utils/classes';
 
@@ -12,6 +12,8 @@ interface ClassSelectorProps {
   studentCounts?: Record<string, number>;
   /** Shows a "New class" button in the Individual & Group section. */
   onAddPrivateClass?: () => void;
+  /** Shows a rename / edit button next to the chosen Individual & Group class. */
+  onEditPrivateClass?: (classId: string) => void;
 }
 
 export const ClassSelector: React.FC<ClassSelectorProps> = ({
@@ -22,6 +24,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
   onSelectClassId,
   studentCounts = {},
   onAddPrivateClass,
+  onEditPrivateClass,
 }) => {
   const townClasses = classes.filter((c) => c.town === selectedTown);
   const isPrivateSection = selectedTown === 'Private';
@@ -73,8 +76,8 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
           const priv = isPrivateClass(cls);
           const count = studentCounts[cls.id] ?? 0;
           return (
+            <React.Fragment key={cls.id}>
             <button
-              key={cls.id}
               type="button"
               onClick={() => onSelectClassId(cls.id)}
               className={`shrink-0 px-3.5 py-2 rounded-2xl border text-left transition active:scale-95 ${
@@ -109,6 +112,19 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
                     : 'Maths'}
               </div>
             </button>
+            {priv && active && onEditPrivateClass && (
+              <button
+                type="button"
+                onClick={() => onEditPrivateClass(cls.id)}
+                aria-label={`Rename or edit ${cls.name}`}
+                title="Rename / edit class"
+                className="shrink-0 self-stretch px-3 rounded-2xl border border-slate-200 bg-surface text-slate-600 hover:text-red-700 hover:border-red-300 flex items-center gap-1.5 text-xs font-bold transition active:scale-95"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                Edit
+              </button>
+            )}
+            </React.Fragment>
           );
         })}
 
