@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { AttendanceView } from './components/AttendanceView';
 import { DashboardView } from './components/DashboardView';
+import { IncomeView } from './components/IncomeView';
 import { LoginScreen } from './components/LoginScreen';
 import { PaymentsView } from './components/PaymentsView';
 import { StudentsView } from './components/StudentsView';
@@ -95,8 +96,21 @@ export function App() {
   // Set when the teacher opens a specific class from Home, so Attendance keeps it.
   const [keepSelection, setKeepSelection] = useState(false);
 
-  const handleJumpToClass = (town: Town, classId: string, tab: TabKey) => {
+  // Section whose paid / unpaid list is open on Home.
+  const [incomeTown, setIncomeTown] = useState<Town | null>(null);
+  // Month to show when Fees is opened from that list.
+  const [feesMonth, setFeesMonth] = useState<string | undefined>();
+
+  const handleNavigate = (tab: TabKey) => {
+    setKeepSelection(false);
+    setIncomeTown(null);
+    setFeesMonth(undefined);
+    setActiveTab(tab);
+  };
+
+  const handleJumpToClass = (town: Town, classId: string, tab: TabKey, month?: string) => {
     setKeepSelection(true);
+    setFeesMonth(month);
     setSelectedTown(town);
     setSelectedClassId(classId);
     setActiveTab(tab);
@@ -173,10 +187,7 @@ export function App() {
             <button
               key={item.key}
               type="button"
-              onClick={() => {
-                setKeepSelection(false);
-                setActiveTab(item.key);
-              }}
+              onClick={() => handleNavigate(item.key)}
               aria-current={active ? 'page' : undefined}
               className={`flex flex-col lg:flex-row items-center gap-1 lg:gap-3 px-2 lg:px-4 py-3 rounded-2xl text-[11px] lg:text-sm font-bold transition active:scale-95 ${
                 active
@@ -215,7 +226,21 @@ export function App() {
           </div>
         ) : (
           <>
-            {activeTab === 'dashboard' && (
+            {activeTab === 'dashboard' && incomeTown && (
+              <IncomeView
+                town={incomeTown}
+                classes={store.classes}
+                students={store.students}
+                attendance={store.attendance}
+                payments={store.payments}
+                onBack={() => setIncomeTown(null)}
+                onOpenFees={(classId, month) =>
+                  handleJumpToClass(incomeTown, classId, 'payments', month)
+                }
+              />
+            )}
+
+            {activeTab === 'dashboard' && !incomeTown && (
               <DashboardView
                 classes={store.classes}
                 students={store.students}
@@ -223,6 +248,7 @@ export function App() {
                 payments={store.payments}
                 cancelled={store.cancelled}
                 onJumpToClass={handleJumpToClass}
+                onOpenIncome={setIncomeTown}
                 onLoadSamples={store.loadSampleStudents}
                 schedule={schedule}
                 onOpenCalendarSettings={() => setCalendarOpen(true)}
@@ -257,6 +283,7 @@ export function App() {
 
             {activeTab === 'payments' && (
               <PaymentsView
+                initialMonth={feesMonth}
                 classes={store.classes}
                 students={store.students}
                 payments={store.payments}
@@ -332,10 +359,7 @@ export function App() {
               <button
                 key={item.key}
                 type="button"
-                onClick={() => {
-                setKeepSelection(false);
-                setActiveTab(item.key);
-              }}
+                onClick={() => handleNavigate(item.key)}
                 aria-current={active ? 'page' : undefined}
                 className={`flex flex-col items-center justify-center min-h-[52px] rounded-2xl transition active:scale-95 ${
                   active
