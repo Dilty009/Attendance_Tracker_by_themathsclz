@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Wallet } from 'lucide-react';
 import { AttendanceRecord, ClassGroup, PaymentRecord, Student, Town } from '../types';
 import {
+  INSTITUTE_FEE_PERCENT,
   SECTIONS,
   classTitle,
   expectedFeeFor,
   isPrivateClass,
   privateMonthDays,
+  teacherShare,
 } from '../utils/classes';
 import { getCurrentMonthISO, shiftMonth } from '../utils/dates';
 import { formatMonthEnglish } from '../utils/whatsapp';
@@ -117,6 +119,9 @@ export const IncomeView: React.FC<IncomeViewProps> = ({
       .reduce((sum, p) => sum + p.amount, 0);
   }, [classes, payments, town, month]);
 
+  const feePercent = INSTITUTE_FEE_PERCENT[town];
+  const myIncome = teacherShare(town, collected);
+
   const rows = groups.flatMap((g) => g.rows);
   const pending = rows.reduce((sum, r) => sum + r.due, 0);
   const counts: Record<Filter, number> = {
@@ -184,6 +189,20 @@ export const IncomeView: React.FC<IncomeViewProps> = ({
           </div>
         </div>
       </div>
+
+      {feePercent > 0 && (
+        <div className="bg-surface rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-slate-900">My Income</div>
+            <div className="text-[11px] text-slate-500">
+              After {feePercent}% institute fee (Rs. {(collected - myIncome).toLocaleString()})
+            </div>
+          </div>
+          <div className="text-lg font-extrabold text-slate-900 whitespace-nowrap tabular-nums">
+            Rs. {myIncome.toLocaleString()}
+          </div>
+        </div>
+      )}
 
       <div className="flex gap-1.5 bg-slate-200/70 p-1 rounded-xl">
         {(

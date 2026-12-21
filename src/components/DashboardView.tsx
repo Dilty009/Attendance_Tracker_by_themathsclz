@@ -15,6 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import {
+  INSTITUTE_FEE_PERCENT,
   SECTIONS,
   SECTION_ORDER,
   classShortLabel,
@@ -22,6 +23,7 @@ import {
   expectedFeeFor,
   isPrivateClass,
   privateMonthDays,
+  teacherShare,
 } from '../utils/classes';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { AttendanceRecord, CancelledClass, ClassGroup, PaymentRecord, Student, TabKey, Town } from '../types';
@@ -75,6 +77,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       const cls = classMap.get(p.class_id);
       if (cls) collectedByTown[cls.town] += p.amount;
     }
+    const myIncome = SECTION_ORDER.reduce(
+      (sum, town) => sum + teacherShare(town, collectedByTown[town]),
+      0
+    );
     let pending = 0;
     let unpaidCount = 0;
 
@@ -103,6 +109,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       totalStudents: students.length,
       collected,
       collectedByTown,
+      myIncome,
       pending,
       unpaidCount,
       todayPresent,
@@ -165,6 +172,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span className="text-[#f05a72] text-xl font-bold mr-1">Rs.</span>
             {stats.collected.toLocaleString()}
           </div>
+          <div className="relative mt-4 rounded-2xl bg-white/10 px-3.5 py-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[13px] font-bold text-white">My Income</div>
+              <div className="text-[11px] text-white/60">After institute fees</div>
+            </div>
+            <div className="text-xl font-extrabold text-white whitespace-nowrap tabular-nums">
+              Rs. {stats.myIncome.toLocaleString()}
+            </div>
+          </div>
           {/* Collected per institute, and from Individual & Group classes */}
           <ul className="relative mt-4 pt-3 border-t border-white/10">
             {SECTION_ORDER.map((town) => (
@@ -172,16 +188,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenIncome(town)}
-                  className="w-[calc(100%+1rem)] -mx-2 px-2 min-h-11 flex items-center justify-between gap-3 rounded-xl text-left text-[13px] hover:bg-white/10 active:bg-white/15 transition"
+                  className="w-[calc(100%+1rem)] -mx-2 px-2 py-1.5 min-h-11 flex items-center justify-between gap-3 rounded-xl text-left text-[13px] hover:bg-white/10 active:bg-white/15 transition"
                 >
                   <span className="min-w-0">
                     <span className="font-semibold text-white/90">{SECTIONS[town].title}</span>
                     {town !== 'Private' && (
                       <span className="text-[11px] text-white/60"> · {SECTIONS[town].subtitle}</span>
                     )}
+                    {INSTITUTE_FEE_PERCENT[town] > 0 && (
+                      <span className="block text-[11px] text-white/60">
+                        My income after {INSTITUTE_FEE_PERCENT[town]}% fee
+                      </span>
+                    )}
                   </span>
-                  <span className="flex items-center gap-1 font-bold text-white whitespace-nowrap tabular-nums">
-                    Rs. {stats.collectedByTown[town].toLocaleString()}
+                  <span className="flex items-center gap-1 whitespace-nowrap tabular-nums">
+                    <span className="text-right">
+                      <span className="block font-bold text-white">
+                        Rs. {stats.collectedByTown[town].toLocaleString()}
+                      </span>
+                      {INSTITUTE_FEE_PERCENT[town] > 0 && (
+                        <span className="block text-[11px] font-semibold text-white/80">
+                          Rs. {teacherShare(town, stats.collectedByTown[town]).toLocaleString()}
+                        </span>
+                      )}
+                    </span>
                     <ChevronRight className="w-4 h-4 text-white/50" />
                   </span>
                 </button>
