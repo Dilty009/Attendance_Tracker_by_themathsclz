@@ -19,7 +19,6 @@ import {
   classShortLabel,
   classTitle,
   expectedFeeFor,
-  isGroupClass,
   isPrivateClass,
   privateMonthDays,
 } from '../utils/classes';
@@ -68,12 +67,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     const collected = monthPayments.reduce((sum, p) => sum + p.amount, 0);
     const collectedByTown: Record<Town, number> = { 'Ja-Ela': 0, Welipillewa: 0, Private: 0 };
-    let collectedGroup = 0;
     for (const p of monthPayments) {
       const cls = classMap.get(p.class_id);
-      if (!cls) continue;
-      collectedByTown[cls.town] += p.amount;
-      if (isGroupClass(cls)) collectedGroup += p.amount;
+      if (cls) collectedByTown[cls.town] += p.amount;
     }
     let pending = 0;
     let unpaidCount = 0;
@@ -103,7 +99,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       totalStudents: students.length,
       collected,
       collectedByTown,
-      collectedGroup,
       pending,
       unpaidCount,
       todayPresent,
@@ -172,12 +167,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <li key={town} className="flex items-start justify-between gap-3 text-[13px]">
                 <div className="min-w-0">
                   <span className="font-semibold text-white/90">{SECTIONS[town].title}</span>
-                  {town === 'Private' ? (
-                    <div className="text-[11px] text-white/60 mt-0.5">
-                      Group Rs. {stats.collectedGroup.toLocaleString()} · Individual Rs.{' '}
-                      {(stats.collectedByTown.Private - stats.collectedGroup).toLocaleString()}
-                    </div>
-                  ) : (
+                  {town !== 'Private' && (
                     <span className="text-[11px] text-white/60"> · {SECTIONS[town].subtitle}</span>
                   )}
                 </div>
