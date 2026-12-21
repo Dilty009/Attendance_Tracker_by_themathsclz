@@ -262,6 +262,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             {' · '}
             {studentCounts[currentClass.id] ?? 0} students
           </div>
+          {!isPrivateClass(currentClass) && (
           <div className="text-[11px] mt-1 flex items-center gap-1">
             <MessageCircle className="w-3 h-3 text-emerald-600" />
             {currentClass.whatsapp_group_link ? (
@@ -272,6 +273,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </button>
             )}
           </div>
+          )}
         </div>
         <button
           type="button"
@@ -347,7 +349,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {currentClass.whatsapp_group_link && s.parent_whatsapp && (
+                  {!isPrivateClass(currentClass) && currentClass.whatsapp_group_link && s.parent_whatsapp && (
                     <button
                       type="button"
                       onClick={() => sendGroupLink(s)}
@@ -557,7 +559,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
             </div>
 
-            {!justAddedClass.whatsapp_group_link ? (
+            {isPrivateClass(justAddedClass) ? null : !justAddedClass.whatsapp_group_link ? (
               <p className="text-sm text-slate-600">
                 Add this class's WhatsApp group link (Edit Class) to send it to new students in one tap.
               </p>
