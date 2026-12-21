@@ -15,10 +15,13 @@ A mobile-first Progressive Web App (PWA) designed for iPhone to track weekly stu
 > To save each class's **WhatsApp group link** (sent to new students in one tap), also run [`supabase/upgrade-whatsapp-group-link.sql`](supabase/upgrade-whatsapp-group-link.sql) once.
 >
 > To save the **student's own phone number** next to the parent's, also run [`supabase/upgrade-student-phone.sql`](supabase/upgrade-student-phone.sql) once. Numbers already saved stay as the parent's.
+>
+> To put **one student in several classes** with one QR code, also run [`supabase/upgrade-multiple-classes.sql`](supabase/upgrade-multiple-classes.sql) once. QR codes already sent keep working.
 
 ## Features
 - **1-Tap Attendance Checklist** + **Live Camera QR Code Scanner**
 - **Student QR ID Cards** (auto-generated, downloadable PNG & iPhone Share Sheet to WhatsApp)
+- **One Student, Several Classes:** add a student once, then put them in any other class. One QR code works in all of them, with attendance and fees kept separately per class
 - **Monthly Fee Tracking** (Full Fee, Half Card, Free Card + editable monthly fee per class)
 - **Inline Fee Status** while taking attendance & scanning QR codes
 - **1-Tap Sinhala WhatsApp Messages:** Absent Alerts, Payment Receipts, and Fee Reminders to the parent; the QR card to the student; the class group link to both. If only one number is saved, everything goes to that one

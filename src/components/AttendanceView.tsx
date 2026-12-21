@@ -25,6 +25,7 @@ import {
   Town,
 } from '../types';
 import { formatReadableDate, getTodayISO } from '../utils/dates';
+import { cardCode } from '../utils/people';
 import { buildAbsentMessage, openWhatsApp, parentPhone } from '../utils/whatsapp';
 import { ClassSelector } from './ClassSelector';
 import { ScheduleStrip } from './ScheduleStrip';
@@ -635,7 +636,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                       </div>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
                         <span className="text-[11px] font-mono text-slate-500">
-                          {s.student_code}
+                          {cardCode(s)}
                         </span>
                         {isPrivate ? (
                           s.fee_type === 'free' ? (

@@ -25,9 +25,12 @@ export interface ClassGroup {
   whatsapp_group_link?: string | null;
 }
 
+/** One student in one class. See utils/people.ts for students who attend several classes. */
 export interface Student {
   id: string;
   student_code: string;
+  /** Code on the QR card, shared by the student's rows in other classes. Empty = student_code. */
+  qr_code?: string | null;
   name: string;
   class_id: string;
   /** Student's own number; '' when they have no phone. Missing before the database upgrade. */

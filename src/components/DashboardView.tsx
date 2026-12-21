@@ -28,6 +28,7 @@ import {
 import { isSupabaseConfigured } from '../lib/supabase';
 import { AttendanceRecord, CancelledClass, ClassGroup, PaymentRecord, Student, TabKey, Town } from '../types';
 import { getCurrentMonthISO, getTodayISO } from '../utils/dates';
+import { cardCode, groupPeople } from '../utils/people';
 import { formatMonthEnglish } from '../utils/whatsapp';
 import { CalendarSchedule } from '../hooks/useCalendarSchedule';
 import { formatTime } from '../lib/calendar';
@@ -101,12 +102,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       }
     }
 
-    const todayPresent = attendance.filter(
-      (a) => a.date === today && a.status === 'present'
-    ).length;
+    // Someone who came to two classes today is still one student.
+    const codeById = new Map(students.map((s) => [s.id, cardCode(s)]));
+    const todayPresent = new Set(
+      attendance
+        .filter((a) => a.date === today && a.status === 'present')
+        .map((a) => codeById.get(a.student_id) ?? a.student_id)
+    ).size;
 
     return {
-      totalStudents: students.length,
+      totalStudents: groupPeople(students).length,
       collected,
       collectedByTown,
       myIncome,

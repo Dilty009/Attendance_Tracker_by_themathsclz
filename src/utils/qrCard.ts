@@ -1,6 +1,7 @@
 import QRCode from 'qrcode';
 import { ClassGroup, Student } from '../types';
 import { classLongLabel } from './classes';
+import { cardCode } from './people';
 
 /** What is printed on a student's QR card. */
 export interface QrCard {
@@ -10,7 +11,7 @@ export interface QrCard {
 }
 
 export function qrCardFor(student: Student, cls: ClassGroup): QrCard {
-  return { code: student.student_code, name: student.name, classLabel: classLongLabel(cls) };
+  return { code: cardCode(student), name: student.name, classLabel: classLongLabel(cls) };
 }
 
 const HASH_PREFIX = '#qr?';

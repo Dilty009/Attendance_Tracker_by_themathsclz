@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Edit2,
+  Layers,
   MessageCircle,
   Phone,
   Plus,
@@ -10,14 +11,19 @@ import {
   Settings2,
   Trash2,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { calculateExpectedFee } from '../data/defaultClasses';
-import { classLongLabel, isPrivateClass } from '../utils/classes';
+import { classLongLabel, classShortLabel, isPrivateClass } from '../utils/classes';
+import { cardCode, enrolmentsOf, findDuplicates, homeEnrolment } from '../utils/people';
 import { ClassGroup, FeeType, Student, Town } from '../types';
 import { ClassSelector } from './ClassSelector';
 import { QRCardModal } from './QRCardModal';
+import { DuplicatesModal, useDismissedPairs } from './DuplicatesModal';
+import { ExistingStudentsModal } from './ExistingStudentsModal';
 import { GroupLinkField } from './GroupLinkField';
+import { StudentClassesModal } from './StudentClassesModal';
 import {
   buildGroupInviteMessage,
   normalizeGroupLink,
@@ -40,6 +46,13 @@ interface StudentsViewProps {
     parent_whatsapp: string;
     fee_type: FeeType;
   }) => Promise<Student | null>;
+  /** Puts students from other classes in a class, keeping their QR code. Null if saving failed. */
+  onEnrolStudents: (
+    entries: Array<{ student: Student; fee_type: FeeType }>,
+    classId: string
+  ) => Promise<Student[] | null>;
+  /** Joins two entries of the same student. */
+  onJoinStudents: (a: Student, b: Student) => Promise<boolean>;
   onUpdateStudent: (
     studentId: string,
     patch: Partial<Pick<Student, 'name' | 'class_id' | 'student_whatsapp' | 'parent_whatsapp' | 'fee_type'>>
@@ -59,6 +72,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   selectedClassId,
   onSelectClassId,
   onAddStudent,
+  onEnrolStudents,
+  onJoinStudents,
   onUpdateStudent,
   onDeleteStudent,
   onUpdateClassFee,
@@ -70,6 +85,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [showForm, setShowForm] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [qrStudent, setQrStudent] = useState<Student | null>(null);
+  const [pickingExisting, setPickingExisting] = useState(false);
+  // Student whose list of classes is open
+  const [classesOfId, setClassesOfId] = useState<string | null>(null);
+  const [reviewingDuplicates, setReviewingDuplicates] = useState(false);
   const [editingFee, setEditingFee] = useState(false);
   const [feeInput, setFeeInput] = useState('');
   const [groupLinkInput, setGroupLinkInput] = useState('');
@@ -106,11 +125,27 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       return (
         s.name.toLowerCase().includes(q) ||
         s.student_code.toLowerCase().includes(q) ||
+        cardCode(s).toLowerCase().includes(q) ||
         s.parent_whatsapp.includes(q) ||
         (s.student_whatsapp ?? '').includes(q)
       );
     });
   }, [students, selectedClassId, search]);
+
+  const { dismissed, dismiss } = useDismissedPairs();
+  const duplicates = useMemo(
+    () => findDuplicates(students).filter((p) => !dismissed.includes(p.key)),
+    [students, dismissed]
+  );
+
+  const otherClassesOf = (s: Student): ClassGroup[] =>
+    enrolmentsOf(s, students)
+      .filter((e) => e.id !== s.id)
+      .flatMap((e) => classes.find((c) => c.id === e.class_id) ?? []);
+
+  const classesOf = students.find((s) => s.id === classesOfId);
+  const editingOtherIds = editingStudent ? otherClassesOf(editingStudent).map((c) => c.id) : [];
+  const qrHome = qrStudent ? homeEnrolment(qrStudent, students) : null;
 
   const openAddModal = () => {
     setEditingStudent(null);
@@ -165,7 +200,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   };
 
   const handleDelete = async (s: Student) => {
-    if (window.confirm(`Remove ${s.name} (${s.student_code})? This will also remove their history.`)) {
+    const others = otherClassesOf(s);
+    const cls = classes.find((c) => c.id === s.class_id);
+    const question =
+      others.length > 0
+        ? `Remove ${s.name} from ${cls ? classShortLabel(cls) : 'this class'}? Their attendance and payments in this class will be removed. They stay in ${others.map(classShortLabel).join(', ')} with the same QR code.`
+        : `Remove ${s.name} (${cardCode(s)})? This will also remove their history.`;
+    if (window.confirm(question)) {
       await onDeleteStudent(s.id);
     }
   };
@@ -338,6 +379,27 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         </button>
       </div>
 
+      {duplicates.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setReviewingDuplicates(true)}
+          className="w-full flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-left"
+        >
+          <Users className="w-5 h-5 text-amber-800 shrink-0" />
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-bold text-amber-900">
+              {duplicates.length === 1
+                ? '1 student may be added twice'
+                : `${duplicates.length} students may be added twice`}
+            </span>
+            <span className="block text-xs text-amber-800">
+              Join the two entries so one QR code works in both classes.
+            </span>
+          </span>
+          <span className="text-xs font-bold text-amber-900 underline shrink-0">Review</span>
+        </button>
+      )}
+
       {/* Student Cards */}
       {classStudents.length === 0 ? (
         <div className="bg-surface rounded-2xl border border-dashed border-slate-300 p-8 text-center">
@@ -346,6 +408,15 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           <p className="text-xs text-slate-500 mt-1">
             Tap "Add" above to enroll a student and generate their QR code.
           </p>
+          {students.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setPickingExisting(true)}
+              className="mt-4 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold active:scale-95 transition"
+            >
+              Choose students from other classes
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid gap-2.5 md:grid-cols-2">
@@ -367,7 +438,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   </div>
                   <div className="flex items-center gap-2.5 text-xs text-slate-500 mt-1 flex-wrap">
                     <span className="font-mono font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
-                      {s.student_code}
+                      {cardCode(s)}
                     </span>
                     <span>Rs. {expected.toLocaleString()}/{priv ? 'day' : 'mo'}</span>
                     {s.student_whatsapp && (
@@ -383,6 +454,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       </span>
                     )}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setClassesOfId(s.id)}
+                    className="mt-1.5 -ml-1.5 px-1.5 py-1.5 rounded-lg flex items-center gap-1 text-left text-[11px] font-semibold text-red-700 hover:bg-red-50 transition"
+                  >
+                    <Layers className="w-3.5 h-3.5 shrink-0" />
+                    {otherClassesOf(s).length > 0
+                      ? `Also in ${otherClassesOf(s).map(classShortLabel).join(', ')}`
+                      : 'Add to another class'}
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -446,6 +527,26 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             </div>
 
             <form onSubmit={handleSaveStudent} className="p-5 space-y-4">
+              {!editingStudent && students.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForm(false);
+                    setPickingExisting(true);
+                  }}
+                  className="w-full flex items-center gap-3 rounded-2xl border border-slate-200 px-3.5 py-3 text-left hover:border-red-300 transition"
+                >
+                  <Users className="w-5 h-5 text-red-700 shrink-0" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-slate-900">
+                      Already in another class?
+                    </span>
+                    <span className="block text-xs text-slate-500">
+                      Choose them here. They keep the same QR code.
+                    </span>
+                  </span>
+                </button>
+              )}
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                   Student Full Name *
@@ -470,7 +571,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   onChange={(e) => setFormClassId(e.target.value)}
                   className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-sm"
                 >
-                  {classes.map((c) => (
+                  {classes.filter((c) => !editingOtherIds.includes(c.id)).map((c) => (
                     <option key={c.id} value={c.id}>
                       {classLongLabel(c)}
                       {isPrivateClass(c) ? ` (Rs. ${c.daily_fee ?? 0}/day)` : ` (Rs. ${c.monthly_fee})`}
@@ -518,6 +619,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                   Fee Card Type
+                  {editingOtherIds.length > 0 && (
+                    <span className="normal-case font-normal"> (this class only)</span>
+                  )}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(
@@ -613,7 +717,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   {sendSheet.isNew ? `${sheetStudent.name} added` : sheetStudent.name}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {sheetStudent.student_code} · {classLongLabel(sheetClass)}
+                  {cardCode(sheetStudent)} · {classLongLabel(sheetClass)}
                 </p>
               </div>
             </div>
@@ -675,11 +779,55 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         </div>
       )}
 
+      {pickingExisting && (
+        <ExistingStudentsModal
+          classGroup={currentClass}
+          classes={classes}
+          students={students}
+          onAdd={async (picked) => {
+            const created = await onEnrolStudents(
+              picked.map((student) => ({ student, fee_type: student.fee_type })),
+              currentClass.id
+            );
+            if (!created) return false;
+            // One student: offer the class's WhatsApp group link, as for a new student.
+            if (created.length === 1) openSendSheet(created[0], true);
+            return true;
+          }}
+          onClose={() => setPickingExisting(false)}
+        />
+      )}
+
+      {classesOf && (
+        <StudentClassesModal
+          student={classesOf}
+          classes={classes}
+          students={students}
+          onAdd={async (classId, fee_type) => {
+            const created = await onEnrolStudents([{ student: classesOf, fee_type }], classId);
+            return created !== null;
+          }}
+          onChangeFeeType={(id, fee_type) => onUpdateStudent(id, { fee_type })}
+          onRemove={handleDelete}
+          onClose={() => setClassesOfId(null)}
+        />
+      )}
+
+      {reviewingDuplicates && (
+        <DuplicatesModal
+          pairs={duplicates}
+          classes={classes}
+          onJoin={onJoinStudents}
+          onDismiss={dismiss}
+          onClose={() => setReviewingDuplicates(false)}
+        />
+      )}
+
       {/* Student QR Card Modal */}
-      {qrStudent && (
+      {qrHome && (
         <QRCardModal
-          student={qrStudent}
-          classGroup={classes.find((c) => c.id === qrStudent.class_id) ?? currentClass}
+          student={qrHome}
+          classGroup={classes.find((c) => c.id === qrHome.class_id) ?? currentClass}
           onClose={() => setQrStudent(null)}
         />
       )}
