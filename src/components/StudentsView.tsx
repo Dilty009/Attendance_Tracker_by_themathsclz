@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
+  CheckCircle2,
   Edit2,
+  MessageCircle,
   Phone,
   Plus,
   QrCode,
@@ -15,6 +17,8 @@ import { classLongLabel, isPrivateClass } from '../utils/classes';
 import { ClassGroup, FeeType, Student, Town } from '../types';
 import { ClassSelector } from './ClassSelector';
 import { QRCardModal } from './QRCardModal';
+import { GroupLinkField } from './GroupLinkField';
+import { buildGroupInviteMessage, normalizeGroupLink, openWhatsApp } from '../utils/whatsapp';
 
 interface StudentsViewProps {
   classes: ClassGroup[];
@@ -35,6 +39,7 @@ interface StudentsViewProps {
   ) => Promise<void>;
   onDeleteStudent: (studentId: string) => Promise<void>;
   onUpdateClassFee: (classId: string, monthlyFee: number) => Promise<void>;
+  onUpdateClassGroupLink: (classId: string, link: string | null) => Promise<void>;
   onAddPrivateClass: () => void;
   onEditClass: (classId: string) => void;
 }
@@ -50,6 +55,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onUpdateStudent,
   onDeleteStudent,
   onUpdateClassFee,
+  onUpdateClassGroupLink,
   onAddPrivateClass,
   onEditClass,
 }) => {
@@ -59,6 +65,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [qrStudent, setQrStudent] = useState<Student | null>(null);
   const [editingFee, setEditingFee] = useState(false);
   const [feeInput, setFeeInput] = useState('');
+  const [groupLinkInput, setGroupLinkInput] = useState('');
+  // Student just added: offer to send them the class's WhatsApp group link.
+  const [justAdded, setJustAdded] = useState<Student | null>(null);
 
   // Form state
   const [name, setName] = useState('');
@@ -124,12 +133,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           class_id: formClassId,
         });
       } else {
-        await onAddStudent({
+        const created = await onAddStudent({
           name: name.trim(),
           parent_whatsapp: whatsapp.trim(),
           fee_type: feeType,
           class_id: formClassId,
         });
+        if (created) setJustAdded(created);
       }
       setShowForm(false);
     } finally {
@@ -149,6 +159,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       return;
     }
     setFeeInput(String(currentClass.monthly_fee));
+    setGroupLinkInput(currentClass.whatsapp_group_link ?? '');
     setEditingFee(true);
   };
 
@@ -156,10 +167,22 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     e.preventDefault();
     const num = parseInt(feeInput, 10);
     if (!isNaN(num) && num >= 0) {
-      await onUpdateClassFee(currentClass.id, num);
+      if (num !== currentClass.monthly_fee) await onUpdateClassFee(currentClass.id, num);
+      const link = normalizeGroupLink(groupLinkInput);
+      if (link !== (currentClass.whatsapp_group_link ?? '')) {
+        await onUpdateClassGroupLink(currentClass.id, link || null);
+      }
       setEditingFee(false);
     }
   };
+
+  const sendGroupLink = (s: Student) => {
+    const cls = classes.find((c) => c.id === s.class_id);
+    if (!cls?.whatsapp_group_link) return;
+    openWhatsApp(s.parent_whatsapp, buildGroupInviteMessage(s, cls));
+  };
+
+  const justAddedClass = justAdded ? classes.find((c) => c.id === justAdded.class_id) : undefined;
 
   const feeBadge = (type: FeeType) => {
     if (type === 'free') {
@@ -239,6 +262,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             {' · '}
             {studentCounts[currentClass.id] ?? 0} students
           </div>
+          <div className="text-[11px] mt-1 flex items-center gap-1">
+            <MessageCircle className="w-3 h-3 text-emerald-600" />
+            {currentClass.whatsapp_group_link ? (
+              <span className="text-emerald-700 font-semibold">WhatsApp group link added</span>
+            ) : (
+              <button type="button" onClick={openFeeEditor} className="text-slate-500 underline">
+                Add WhatsApp group link
+              </button>
+            )}
+          </div>
         </div>
         <button
           type="button"
@@ -246,7 +279,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           className="flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-xl transition"
         >
           <Settings2 className="w-3.5 h-3.5" />
-          <span>{isPrivateClass(currentClass) ? 'Edit Class' : 'Edit Fee'}</span>
+          <span>Edit Class</span>
         </button>
       </div>
 
@@ -314,6 +347,17 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {currentClass.whatsapp_group_link && s.parent_whatsapp && (
+                    <button
+                      type="button"
+                      onClick={() => sendGroupLink(s)}
+                      title="Send WhatsApp group link"
+                      aria-label="Send WhatsApp group link"
+                      className="p-2.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 active:scale-95 transition"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setQrStudent(s)}
@@ -455,8 +499,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       {/* Edit Class Monthly Fee Modal */}
       {editingFee && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-xs bg-surface rounded-3xl shadow-2xl p-5">
-            <h3 className="font-bold text-slate-900">Edit Monthly Fee</h3>
+          <div className="w-full max-w-sm bg-surface rounded-3xl shadow-2xl p-5">
+            <h3 className="font-bold text-slate-900">Edit Class</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               {classLongLabel(currentClass)}
             </p>
@@ -476,6 +520,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base font-bold outline-none focus:border-blue-500"
                 />
               </div>
+              <GroupLinkField value={groupLinkInput} onChange={setGroupLinkInput} />
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -488,10 +533,73 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   type="submit"
                   className="py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold"
                 >
-                  Update Fee
+                  Save
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Student added: send the class's WhatsApp group link */}
+      {justAdded && justAddedClass && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-md bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 safe-bottom space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="h-10 w-10 shrink-0 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                <CheckCircle2 className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="font-bold text-slate-900">{justAdded.name} added</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {justAdded.student_code} · {classLongLabel(justAddedClass)}
+                </p>
+              </div>
+            </div>
+
+            {!justAddedClass.whatsapp_group_link ? (
+              <p className="text-sm text-slate-600">
+                Add this class's WhatsApp group link (Edit Class) to send it to new students in one tap.
+              </p>
+            ) : !justAdded.parent_whatsapp ? (
+              <p className="text-sm text-slate-600">
+                No WhatsApp number was entered, so the group link can't be sent. Edit the student to
+                add one.
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  sendGroupLink(justAdded);
+                  setJustAdded(null);
+                }}
+                className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Send WhatsApp group link
+              </button>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setQrStudent(justAdded);
+                  setJustAdded(null);
+                }}
+                className="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold flex items-center justify-center gap-1.5"
+              >
+                <QrCode className="w-4 h-4" />
+                QR card
+              </button>
+              <button
+                type="button"
+                onClick={() => setJustAdded(null)}
+                className="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -500,7 +608,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       {qrStudent && (
         <QRCardModal
           student={qrStudent}
-          classGroup={currentClass}
+          classGroup={classes.find((c) => c.id === qrStudent.class_id) ?? currentClass}
           onClose={() => setQrStudent(null)}
         />
       )}

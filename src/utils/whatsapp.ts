@@ -1,4 +1,4 @@
-import { classDescriptorSi } from './classes';
+import { classDescriptorSi, classDescriptorWithInstituteSi } from './classes';
 import { ClassGroup, FeeType, Student } from '../types';
 
 const SINHALA_MONTHS: Record<string, string> = {
@@ -132,6 +132,32 @@ export function buildDayReminderMessage(
   return [
     `ආයුබෝවන්,`,
     `${student.name} (${classDescriptorSi(cls)}) සඳහා ${when} ගාස්තුව රු. ${amount.toLocaleString()} තවමත් ගෙවා නොමැති බව කාරුණිකව සිහිපත් කරමු.`,
+    `ස්තූතියි!`,
+  ].join('\n');
+}
+
+/**
+ * Tidies a pasted WhatsApp group invite link: trims it and adds https:// when missing.
+ * Returns '' for an empty input.
+ */
+export function normalizeGroupLink(raw: string): string {
+  const link = raw.trim();
+  if (!link) return '';
+  return /^https?:\/\//i.test(link) ? link : `https://${link}`;
+}
+
+/** True for a WhatsApp group invite link such as https://chat.whatsapp.com/AbC123. */
+export function isWhatsAppGroupLink(link: string): boolean {
+  return /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/i.test(normalizeGroupLink(link));
+}
+
+/** Welcome message with the class's WhatsApp group invite link, sent to a new student's parent. */
+export function buildGroupInviteMessage(student: Student, cls: ClassGroup): string {
+  return [
+    `ආයුබෝවන්,`,
+    `${student.name} ${classDescriptorWithInstituteSi(cls)} පන්තියට ලියාපදිංචි වූ බව සතුටින් දන්වමු.`,
+    `පන්තියේ WhatsApp group එකට පහත link එකෙන් join වන්න:`,
+    cls.whatsapp_group_link ?? '',
     `ස්තූතියි!`,
   ].join('\n');
 }
