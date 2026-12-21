@@ -26,32 +26,33 @@ export function isPrivateClass(c: ClassGroup | undefined | null): boolean {
   return !!c && (c.kind === 'private' || c.town === 'Private');
 }
 
-/** Short name for pills and lists: "Grade 10" or the private class name. */
+/** Short name for pills and lists: "Grade 10", or the name given to the class. */
 export function classTitle(c: ClassGroup): string {
-  return isPrivateClass(c) ? c.name || 'Private class' : `Grade ${c.grade}`;
+  return isPrivateClass(c) ? c.name || 'Private class' : c.name || `Grade ${c.grade}`;
 }
 
 /** Name with its place: "SIP College · Gr 10" or "Ayashi G11". */
 export function classShortLabel(c: ClassGroup): string {
-  return isPrivateClass(c) ? c.name || 'Private class' : `${SECTIONS[c.town].title} · Gr ${c.grade}`;
+  return isPrivateClass(c) ? c.name || 'Private class' : `${SECTIONS[c.town].title} · ${c.name || `Gr ${c.grade}`}`;
 }
 
 /** Full description: "SIP College (Ja-Ela) · Grade 10 Mathematics". */
 export function classLongLabel(c: ClassGroup): string {
   if (isPrivateClass(c)) return `${c.name || 'Private class'} · ${c.subject}`;
-  return `${SECTIONS[c.town].title} (${c.town}) · Grade ${c.grade} ${c.subject}`;
+  const what = c.name ? `${c.name} · ${c.subject}` : `Grade ${c.grade} ${c.subject}`;
+  return `${SECTIONS[c.town].title} (${c.town}) · ${what}`;
 }
 
 /** Sinhala description with the institute: "SIP College (ජා-ඇළ) - 6 ශ්‍රේණිය ගණිතය". */
 export function classDescriptorWithInstituteSi(c: ClassGroup): string {
   if (isPrivateClass(c)) return classDescriptorSi(c);
-  return `${SECTIONS[c.town].title} (${c.town_si}) - ${c.grade} ශ්‍රේණිය ${c.subject_si}`;
+  return `${SECTIONS[c.town].title} (${c.town_si}) - ${c.name || `${c.grade} ශ්‍රේණිය`} ${c.subject_si}`;
 }
 
 /** Sinhala description used in WhatsApp messages, without the word "පන්තිය". */
 export function classDescriptorSi(c: ClassGroup): string {
   if (isPrivateClass(c)) return `${c.name ?? ''} ${c.subject_si}`.trim();
-  return `${c.town_si} - ${c.grade} ශ්‍රේණිය ${c.subject_si}`;
+  return `${c.town_si} - ${c.name || `${c.grade} ශ්‍රේණිය`} ${c.subject_si}`;
 }
 
 /** Days a student attended in a month and the total of those days' fees (private classes). */

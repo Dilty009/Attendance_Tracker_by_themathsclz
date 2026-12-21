@@ -309,6 +309,7 @@ export function App() {
                 onUpdateStudent={store.updateStudent}
                 onDeleteStudent={store.deleteStudent}
                 onUpdateClassFee={store.updateClassFee}
+                onRenameClass={(classId, name) => store.updateClass(classId, { name })}
                 onUpdateClassGroupLink={(classId, link) =>
                   store.updateClass(classId, { whatsapp_group_link: link })
                 }
