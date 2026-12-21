@@ -8,6 +8,18 @@ export const SECTIONS: Record<Town, { title: string; subtitle: string }> = {
   Private: { title: 'Individual & Group', subtitle: 'My own classes' },
 };
 
+/** Share of the class fees each institute keeps (%). The teacher's own classes have none. */
+export const INSTITUTE_FEE_PERCENT: Record<Town, number> = {
+  'Ja-Ela': 25,
+  Welipillewa: 20,
+  Private: 0,
+};
+
+/** What the teacher receives from the fees collected in a section, after the institute's share. */
+export function teacherShare(town: Town, collected: number): number {
+  return collected - Math.round((collected * INSTITUTE_FEE_PERCENT[town]) / 100);
+}
+
 export const SECTION_ORDER: Town[] = ['Ja-Ela', 'Welipillewa', 'Private'];
 
 export function isPrivateClass(c: ClassGroup | undefined | null): boolean {
