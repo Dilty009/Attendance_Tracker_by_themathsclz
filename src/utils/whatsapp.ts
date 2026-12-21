@@ -1,4 +1,4 @@
-import { classDescriptorSi } from './classes';
+import { classDescriptorSi, classDescriptorWithInstituteSi } from './classes';
 import { ClassGroup, FeeType, Student } from '../types';
 
 const SINHALA_MONTHS: Record<string, string> = {
@@ -155,8 +155,8 @@ export function isWhatsAppGroupLink(link: string): boolean {
 export function buildGroupInviteMessage(student: Student, cls: ClassGroup): string {
   return [
     `ආයුබෝවන්,`,
-    `${student.name} ${classDescriptorSi(cls)} පන්තියට ලියාපදිංචි වූ බව සතුටින් දන්වමු.`,
-    `පන්තියේ WhatsApp group එකට පහත link එකෙන් එකතු වන්න:`,
+    `${student.name} ${classDescriptorWithInstituteSi(cls)} පන්තියට ලියාපදිංචි වූ බව සතුටින් දන්වමු.`,
+    `පන්තියේ WhatsApp group එකට පහත link එකෙන් join වන්න:`,
     cls.whatsapp_group_link ?? '',
     `ස්තූතියි!`,
   ].join('\n');
