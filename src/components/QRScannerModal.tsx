@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { Camera, CheckCircle2, CreditCard, Keyboard, X, AlertCircle } from 'lucide-react';
 import { classShortLabel, isPrivateClass } from '../utils/classes';
+import { findByCode } from '../utils/people';
 import { AttendanceRecord, ClassGroup, FeeType, PaymentRecord, Student } from '../types';
 
 interface QRScannerModalProps {
@@ -22,8 +23,10 @@ interface QRScannerModalProps {
 }
 
 interface ScanFeedback {
-  type: 'success' | 'error';
+  type: 'success' | 'error' | 'choose';
   message: string;
+  /** The student's classes to pick from, when none of them is the open class. */
+  options?: Array<{ student: Student; cls: ClassGroup }>;
   student?: Student;
   cls?: ClassGroup;
   isPaid?: boolean;
@@ -70,6 +73,8 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
   const [manualCode, setManualCode] = useState('');
   const [showManual, setShowManual] = useState(false);
 
+  const openClass = classes.find((c) => c.id === selectedClassId);
+
   const handleCode = async (rawCode: string) => {
     const code = rawCode.trim().toUpperCase();
     if (!code) return;
@@ -80,8 +85,8 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
     }
     lastScannedRef.current = { code, time: now };
 
-    const student = students.find((s) => s.student_code.toUpperCase() === code);
-    if (!student) {
+    const enrolments = findByCode(code, students);
+    if (enrolments.length === 0) {
       setFeedback({
         type: 'error',
         message: `Unknown QR code: "${code}"`,
@@ -89,6 +94,24 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
       return;
     }
 
+    // One QR for all of a student's classes: the open class is the one being marked.
+    const inOpenClass = enrolments.find((s) => s.class_id === selectedClassId);
+    if (!inOpenClass && enrolments.length > 1) {
+      setFeedback({
+        type: 'choose',
+        message: `Not in ${openClass ? classShortLabel(openClass) : 'this class'}. Mark present in:`,
+        student: enrolments[0],
+        options: enrolments.flatMap((student) => {
+          const cls = classes.find((c) => c.id === student.class_id);
+          return cls ? [{ student, cls }] : [];
+        }),
+      });
+      return;
+    }
+    await markPresent(inOpenClass ?? enrolments[0]);
+  };
+
+  const markPresent = async (student: Student) => {
     const cls = classes.find((c) => c.id === student.class_id);
     await onMarkPresent(student);
     playBeep();
@@ -140,7 +163,8 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
 
     return () => {
       mounted = false;
-      if (scannerRef.current) {
+      // stop() throws when the camera never started (e.g. permission denied).
+      if (scannerRef.current?.isScanning) {
         scannerRef.current
           .stop()
           .then(() => scannerRef.current?.clear())
@@ -173,7 +197,10 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
           <Camera className="w-5 h-5 text-blue-400" />
           <div>
             <h3 className="font-bold text-base leading-tight">QR Attendance Scanner</h3>
-            <p className="text-xs text-neutral-400">Date: {date}</p>
+            <p className="text-xs text-neutral-400">
+              {openClass ? `${classShortLabel(openClass)} · ` : ''}
+              {date}
+            </p>
           </div>
         </div>
         <button
@@ -186,8 +213,8 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
       </div>
 
       {/* Camera Viewport */}
-      <div className="flex-1 flex flex-col items-center justify-center px-5">
-        <div className="w-full max-w-sm rounded-3xl overflow-hidden bg-black border-2 border-white/15 shadow-2xl relative">
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center [justify-content:safe_center] px-5">
+        <div className="w-full max-w-sm shrink-0 rounded-3xl overflow-hidden bg-black border-2 border-white/15 shadow-2xl relative">
           <div id="qr-reader-region" className="w-full min-h-[290px]" />
           {cameraError && (
             <div className="p-5 text-center text-white space-y-2">
@@ -198,12 +225,14 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
           )}
         </div>
 
-        {/* Last Scan Result Banner */}
+        {/* Last Scan Result Banner, above the camera so it is never cut off on a small screen */}
         {feedback && (
           <div
-            className={`w-full max-w-sm mt-4 rounded-2xl p-4 shadow-lg border ${
+            className={`order-first mb-4 w-full max-w-sm shrink-0 rounded-2xl p-4 shadow-lg border ${
               feedback.type === 'success'
                 ? 'bg-emerald-950/90 border-emerald-500/50 text-white'
+                : feedback.type === 'choose'
+                ? 'bg-neutral-900 border-amber-400/50 text-white'
                 : 'bg-red-950/90 border-red-500/50 text-white'
             }`}
           >
@@ -211,13 +240,29 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
               {feedback.type === 'success' ? (
                 <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className="w-6 h-6 text-red-400 shrink-0 mt-0.5" />
+                <AlertCircle
+                  className={`w-6 h-6 shrink-0 mt-0.5 ${feedback.type === 'choose' ? 'text-amber-400' : 'text-red-400'}`}
+                />
               )}
               <div className="flex-1 min-w-0">
                 {feedback.student ? (
                   <>
                     <div className="font-bold text-base truncate">{feedback.student.name}</div>
                     <div className="text-xs text-white/80 mt-0.5">{feedback.message}</div>
+                    {feedback.options ? (
+                      <div className="mt-2.5 space-y-2">
+                        {feedback.options.map((o) => (
+                          <button
+                            key={o.student.id}
+                            type="button"
+                            onClick={() => markPresent(o.student)}
+                            className="w-full min-h-11 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-sm font-bold text-left active:scale-95 transition"
+                          >
+                            {classShortLabel(o.cls)}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       {feedback.isPaid ? (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
@@ -239,6 +284,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
                         </>
                       )}
                     </div>
+                    )}
                   </>
                 ) : (
                   <div className="text-sm font-medium">{feedback.message}</div>

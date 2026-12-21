@@ -12,6 +12,7 @@ import {
 import { ClassDay, expectedFeeFor, isPrivateClass, privateMonthDays } from '../utils/classes';
 import { AttendanceRecord, ClassGroup, FeeType, PaymentRecord, Student, Town } from '../types';
 import { getCurrentMonthISO, shiftMonth } from '../utils/dates';
+import { cardCode } from '../utils/people';
 import {
   buildDayReceiptMessage,
   buildDayReminderMessage,
@@ -381,7 +382,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                       )}
                     </div>
                     <div className="text-xs text-slate-500 mt-1">
-                      <span className="font-mono text-slate-600">{s.student_code}</span>
+                      <span className="font-mono text-slate-600">{cardCode(s)}</span>
                       {' · '}
                       {rec ? (
                         <span className="text-emerald-700 font-semibold">
@@ -586,7 +587,7 @@ const PrivateDaysCard: React.FC<{
             )}
           </div>
           <div className="text-xs text-slate-500 mt-1">
-            <span className="font-mono text-slate-600">{s.student_code}</span>
+            <span className="font-mono text-slate-600">{cardCode(s)}</span>
             {' · '}
             {info.days.length === 0 ? (
               <span>No class days this month</span>

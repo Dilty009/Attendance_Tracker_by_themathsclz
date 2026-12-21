@@ -304,6 +304,8 @@ export function App() {
                 selectedClassId={selectedClassId}
                 onSelectClassId={setSelectedClassId}
                 onAddStudent={store.addStudent}
+                onEnrolStudents={store.enrolStudents}
+                onJoinStudents={store.joinStudents}
                 onUpdateStudent={store.updateStudent}
                 onDeleteStudent={store.deleteStudent}
                 onUpdateClassFee={store.updateClassFee}

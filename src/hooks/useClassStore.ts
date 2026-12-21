@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_CLASSES, generateStudentCode } from '../data/defaultClasses';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
@@ -12,6 +12,7 @@ import {
   Student,
 } from '../types';
 import { getTodayISO } from '../utils/dates';
+import { cardCode, enrolmentsOf } from '../utils/people';
 
 const STORAGE_KEYS = {
   classes: 'classtrack_classes_v1',
@@ -44,12 +45,16 @@ const GROUP_LINK_HINT =
 const STUDENT_PHONE_HINT =
   "To save the student's own phone number, the database needs a one-time upgrade. Run supabase/upgrade-student-phone.sql in the Supabase SQL Editor (safe to run again).";
 
+const MULTI_CLASS_HINT =
+  'To put one student in several classes, the database needs a one-time upgrade. Run supabase/upgrade-multiple-classes.sql in the Supabase SQL Editor (safe to run again).';
+
 const UPGRADE_HINT =
   'The database needs a one-time upgrade. Run supabase/upgrade-private-classes.sql in the Supabase SQL Editor (safe to run again).';
 
 /** Friendlier message when the Supabase upgrade script hasn't been run yet. */
 function dbErrorMessage(err: { message: string; code?: string }): string {
   if (/whatsapp_group_link/.test(err.message)) return GROUP_LINK_HINT;
+  if (/qr_code/.test(err.message)) return MULTI_CLASS_HINT;
   if (/student_whatsapp/.test(err.message)) return STUDENT_PHONE_HINT;
   if (err.code === '42703' || err.code === '23514' || err.code === '42P01' || err.code === 'PGRST205' || /cancelled_classes/.test(err.message) || /daily_fee|"kind"|"name"|'fee'|"fee"/.test(err.message)) {
     return UPGRADE_HINT;
@@ -203,6 +208,18 @@ export function useClassStore(isAuthenticated: boolean) {
     [students]
   );
 
+  // Codes given out since the page opened, so adding several students in a row never repeats one.
+  const issuedCodes = useRef<string[]>([]);
+  const nextStudentCode = useCallback(
+    (cls: ClassGroup, alsoUsed: string[] = []) =>
+      generateStudentCode(cls, [
+        ...students.flatMap((s) => [s.student_code, cardCode(s)]),
+        ...issuedCodes.current,
+        ...alsoUsed,
+      ]),
+    [students]
+  );
+
   const addStudent = useCallback(
     async (input: {
       name: string;
@@ -215,10 +232,7 @@ export function useClassStore(isAuthenticated: boolean) {
       if (!cls) return null;
       const studentPhone = input.student_whatsapp?.trim() ?? '';
 
-      const studentCode = generateStudentCode(
-        cls,
-        students.map((s) => s.student_code)
-      );
+      const studentCode = nextStudentCode(cls);
 
       if (isSupabaseConfigured && supabase) {
         const { data, error: err } = await supabase
@@ -241,6 +255,7 @@ export function useClassStore(isAuthenticated: boolean) {
           return null;
         }
         const created = data as Student;
+        issuedCodes.current.push(studentCode);
         setStudents((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
         return created;
       }
@@ -256,10 +271,88 @@ export function useClassStore(isAuthenticated: boolean) {
         active: true,
         created_at: new Date().toISOString(),
       };
+      issuedCodes.current.push(studentCode);
       setStudents((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
       return created;
     },
-    [classes, students]
+    [classes, nextStudentCode]
+  );
+
+  /**
+   * Puts students who are already in the system in another class, keeping their QR code.
+   * Students already in that class are skipped. Returns the new rows, or null if saving failed.
+   */
+  const enrolStudents = useCallback(
+    async (
+      entries: Array<{ student: Student; fee_type: FeeType }>,
+      classId: string
+    ): Promise<Student[] | null> => {
+      const cls = classes.find((c) => c.id === classId);
+      if (!cls) return null;
+
+      const codes: string[] = [];
+      const rows = entries
+        .filter(({ student }) => !enrolmentsOf(student, students).some((e) => e.class_id === classId))
+        .map(({ student, fee_type }) => {
+          const code = nextStudentCode(cls, codes);
+          codes.push(code);
+          return {
+            student_code: code,
+            qr_code: cardCode(student),
+            name: student.name,
+            class_id: classId,
+            ...(student.student_whatsapp ? { student_whatsapp: student.student_whatsapp } : {}),
+            parent_whatsapp: student.parent_whatsapp,
+            fee_type,
+            active: true,
+          };
+        });
+      if (rows.length === 0) return [];
+
+      let created: Student[];
+      if (isSupabaseConfigured && supabase) {
+        // Rows with different keys in one insert would save the missing number as null.
+        const { data, error: err } = await supabase
+          .from('students')
+          .insert(rows, { defaultToNull: false })
+          .select();
+        if (err) {
+          setError(dbErrorMessage(err));
+          return null;
+        }
+        created = data as Student[];
+      } else {
+        const now = new Date().toISOString();
+        created = rows.map((r) => ({ ...r, id: makeId(), created_at: now }));
+      }
+      issuedCodes.current.push(...codes);
+      setStudents((prev) => [...prev, ...created].sort((a, b) => a.name.localeCompare(b.name)));
+      return created;
+    },
+    [classes, students, nextStudentCode]
+  );
+
+  /**
+   * Joins two entries of the same student. The older entry's QR code becomes the shared one,
+   * the other keeps working, and attendance and payments stay with their classes.
+   */
+  const joinStudents = useCallback(
+    async (a: Student, b: Student): Promise<boolean> => {
+      const rows = [...enrolmentsOf(a, students), ...enrolmentsOf(b, students)];
+      const oldest = rows.reduce((x, y) => (y.created_at < x.created_at ? y : x));
+      const code = cardCode(oldest);
+      const ids = rows.map((r) => r.id);
+      if (isSupabaseConfigured && supabase) {
+        const { error: err } = await supabase.from('students').update({ qr_code: code }).in('id', ids);
+        if (err) {
+          setError(dbErrorMessage(err));
+          return false;
+        }
+      }
+      setStudents((prev) => prev.map((s) => (ids.includes(s.id) ? { ...s, qr_code: code } : s)));
+      return true;
+    },
+    [students]
   );
 
   const updateStudent = useCallback(
@@ -267,17 +360,33 @@ export function useClassStore(isAuthenticated: boolean) {
       studentId: string,
       patch: Partial<Pick<Student, 'name' | 'class_id' | 'student_whatsapp' | 'parent_whatsapp' | 'fee_type' | 'active'>>
     ) => {
+      // Name and phone numbers belong to the student, so they change in all their classes.
+      const { class_id: _class, fee_type: _fee, active: _active, ...details } = patch;
+      const target = students.find((s) => s.id === studentId);
+      const otherIds = target
+        ? enrolmentsOf(target, students).map((s) => s.id).filter((id) => id !== studentId)
+        : [];
       setStudents((prev) =>
         prev
-          .map((s) => (s.id === studentId ? { ...s, ...patch } : s))
+          .map((s) => {
+            if (s.id === studentId) return { ...s, ...patch };
+            return otherIds.includes(s.id) ? { ...s, ...details } : s;
+          })
           .sort((a, b) => a.name.localeCompare(b.name))
       );
       if (isSupabaseConfigured && supabase) {
         const { error: err } = await supabase.from('students').update(patch).eq('id', studentId);
-        if (err) setError(dbErrorMessage(err));
+        if (err) {
+          setError(dbErrorMessage(err));
+          return;
+        }
+        if (otherIds.length > 0 && Object.keys(details).length > 0) {
+          const { error: err2 } = await supabase.from('students').update(details).in('id', otherIds);
+          if (err2) setError(dbErrorMessage(err2));
+        }
       }
     },
-    []
+    [students]
   );
 
   const deleteStudent = useCallback(async (studentId: string) => {
@@ -485,6 +594,8 @@ export function useClassStore(isAuthenticated: boolean) {
     updateClass,
     deleteClass,
     addStudent,
+    enrolStudents,
+    joinStudents,
     updateStudent,
     deleteStudent,
     markAttendance,
