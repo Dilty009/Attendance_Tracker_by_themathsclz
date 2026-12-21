@@ -69,6 +69,10 @@ export function App() {
         subject: cls.subject,
         subject_si: cls.subject_si,
         daily_fee: cls.daily_fee,
+        // Sent only when changed, so renaming still works before the database upgrade.
+        ...((cls.whatsapp_group_link ?? '') !== (editingClass.whatsapp_group_link ?? '')
+          ? { whatsapp_group_link: cls.whatsapp_group_link || null }
+          : {}),
       });
       return true;
     }
@@ -280,6 +284,9 @@ export function App() {
                 onUpdateStudent={store.updateStudent}
                 onDeleteStudent={store.deleteStudent}
                 onUpdateClassFee={store.updateClassFee}
+                onUpdateClassGroupLink={(classId, link) =>
+                  store.updateClass(classId, { whatsapp_group_link: link })
+                }
                 onAddPrivateClass={openNewPrivateClass}
                 onEditClass={(classId) => setClassEditor({ classId })}
               />

@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS public.classes (
   day_of_week TEXT DEFAULT '',
   kind TEXT NOT NULL DEFAULT 'institute' CHECK (kind IN ('institute', 'private')),
   name TEXT,                 -- private classes, e.g. 'GROUP CS - CM27'
-  daily_fee INTEGER          -- private classes: fee per class day agreed with parents
+  daily_fee INTEGER,         -- private classes: fee per class day agreed with parents
+  whatsapp_group_link TEXT   -- invite link of the class's WhatsApp group
 );
 
 -- 2. Students Table
