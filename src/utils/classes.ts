@@ -14,6 +14,11 @@ export function isPrivateClass(c: ClassGroup | undefined | null): boolean {
   return !!c && (c.kind === 'private' || c.town === 'Private');
 }
 
+/** Private classes named with the word "group", e.g. "GROUP CS - CM27"; the rest are individual. */
+export function isGroupClass(c: ClassGroup): boolean {
+  return isPrivateClass(c) && /\bgroup\b/i.test(c.name ?? '');
+}
+
 /** Short name for pills and lists: "Grade 10" or the private class name. */
 export function classTitle(c: ClassGroup): string {
   return isPrivateClass(c) ? c.name || 'Private class' : `Grade ${c.grade}`;
