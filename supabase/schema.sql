@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS public.students (
   student_code TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
   class_id TEXT NOT NULL REFERENCES public.classes(id) ON DELETE CASCADE,
-  parent_whatsapp TEXT NOT NULL DEFAULT '',
+  student_whatsapp TEXT NOT NULL DEFAULT '', -- student's own number (optional)
+  parent_whatsapp TEXT NOT NULL DEFAULT '',  -- parent's number (optional)
   fee_type TEXT NOT NULL DEFAULT 'full' CHECK (fee_type IN ('full', 'half', 'free')),
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

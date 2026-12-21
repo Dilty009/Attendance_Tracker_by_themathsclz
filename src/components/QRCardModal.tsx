@@ -1,34 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
-import QRCode from 'qrcode';
-import { Download, Share2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Download, MessageCircle, Share2, X } from 'lucide-react';
 import { ClassGroup, Student } from '../types';
-import { classDescriptorSi, classLongLabel } from '../utils/classes';
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = src;
-  });
-}
-
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
+import { classDescriptorSi } from '../utils/classes';
+import { downloadQrCard, qrCardFor, qrCardUrl, renderQrCard } from '../utils/qrCard';
+import { buildQrCardMessage, openWhatsApp, studentPhone } from '../utils/whatsapp';
 
 interface QRCardModalProps {
   student: Student;
@@ -37,121 +12,27 @@ interface QRCardModalProps {
 }
 
 export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, onClose }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const card = useMemo(() => qrCardFor(student, classGroup), [student, classGroup]);
   const [dataUrl, setDataUrl] = useState<string>('');
+  const phone = studentPhone(student);
+  const toParent = !student.student_whatsapp?.trim();
 
   useEffect(() => {
     let cancelled = false;
-    const drawCard = async () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      const width = 640;
-      const height = 840;
-      canvas.width = width;
-      canvas.height = height;
-
-      const font = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-      const RED = '#dc2626';
-      const BLACK = '#0a0a0a';
-
-      // White card background
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, width, height);
-
-      // Black brand header
-      ctx.fillStyle = BLACK;
-      ctx.fillRect(0, 0, width, 170);
-      // Red accent stripe
-      ctx.fillStyle = RED;
-      ctx.fillRect(0, 170, width, 10);
-
-      // Logo (white version) on the header
-      const logo = await loadImage('/logo-white.png').catch(() => null);
-      if (cancelled) return;
-      const logoH = 110;
-      if (logo) {
-        const logoW = (logo.width / logo.height) * logoH;
-        ctx.drawImage(logo, 40, 30, logoW, logoH);
-      }
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `800 40px ${font}`;
-      ctx.fillText('THE MATHS CLASS', 140, 84);
-      ctx.fillStyle = RED;
-      ctx.font = `700 24px ${font}`;
-      ctx.fillText('#themathsclz', 140, 122);
-
-      // Class line
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#525252';
-      ctx.font = `600 24px ${font}`;
-      ctx.fillText(
-        classLongLabel(classGroup),
-        width / 2,
-        228
-      );
-
-      // Generate QR into offscreen canvas
-      const qrCanvas = document.createElement('canvas');
-      await QRCode.toCanvas(qrCanvas, student.student_code, {
-        width: 360,
-        margin: 1,
-        color: {
-          dark: BLACK,
-          light: '#ffffff',
-        },
-      });
-
-      if (cancelled) return;
-
-      // QR inside a thin red frame
-      const qrX = (width - 360) / 2;
-      const qrY = 256;
-      ctx.strokeStyle = RED;
-      ctx.lineWidth = 4;
-      roundRect(ctx, qrX - 16, qrY - 16, 392, 392, 24);
-      ctx.stroke();
-      ctx.drawImage(qrCanvas, qrX, qrY, 360, 360);
-
-      // Student Name
-      ctx.fillStyle = BLACK;
-      ctx.font = `800 38px ${font}`;
-      ctx.fillText(student.name, width / 2, 700, width - 60);
-
-      // Student Code pill
-      ctx.fillStyle = '#fef2f2';
-      roundRect(ctx, width / 2 - 140, 722, 280, 52, 26);
-      ctx.fill();
-      ctx.fillStyle = RED;
-      ctx.font = `bold 28px ui-monospace, SFMono-Regular, Menlo, monospace`;
-      ctx.fillText(student.student_code, width / 2, 758);
-
-      // Black footer
-      ctx.fillStyle = BLACK;
-      ctx.fillRect(0, height - 48, width, 48);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `600 19px ${font}`;
-      ctx.fillText('CLASS ATTENDANCE ID  •  Show this QR when you arrive', width / 2, height - 17);
-
-      setDataUrl(canvas.toDataURL('image/png'));
-    };
-
-    drawCard();
+    renderQrCard(card).then((url) => {
+      if (!cancelled) setDataUrl(url);
+    });
     return () => {
       cancelled = true;
     };
-  }, [student, classGroup]);
+  }, [card]);
 
   const handleDownload = () => {
-    if (!dataUrl) return;
-    const link = document.createElement('a');
-    link.download = `${student.student_code}-${student.name.replace(/\s+/g, '_')}.png`;
-    link.href = dataUrl;
-    link.click();
+    if (dataUrl) downloadQrCard(card, dataUrl);
+  };
+
+  const handleSend = () => {
+    openWhatsApp(phone, buildQrCardMessage(student, classGroup, qrCardUrl(card)));
   };
 
   const handleShare = async () => {
@@ -192,13 +73,30 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
         </div>
 
         <div className="p-5 flex flex-col items-center bg-slate-50">
-          <canvas
-            ref={canvasRef}
-            className="w-full max-w-[270px] rounded-2xl shadow-md border border-slate-200"
-          />
+          {dataUrl && (
+            <img
+              src={dataUrl}
+              alt={`QR card of ${student.name}`}
+              className="w-full max-w-[270px] rounded-2xl shadow-md border border-slate-200"
+            />
+          )}
         </div>
 
         <div className="p-4 grid grid-cols-2 gap-2.5 bg-surface border-t border-slate-100">
+          {phone ? (
+            <button
+              type="button"
+              onClick={handleSend}
+              className="col-span-2 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>{toParent ? 'Send QR to parent' : 'Send QR to student'}</span>
+            </button>
+          ) : (
+            <p className="col-span-2 text-xs text-slate-500 text-center">
+              No phone number saved. Edit the student to add one, or share the image.
+            </p>
+          )}
           <button
             type="button"
             onClick={handleDownload}
@@ -210,10 +108,10 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
           <button
             type="button"
             onClick={handleShare}
-            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm shadow-sm transition"
+            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition"
           >
             <Share2 className="w-4 h-4" />
-            <span>Share QR</span>
+            <span>Share Image</span>
           </button>
         </div>
       </div>

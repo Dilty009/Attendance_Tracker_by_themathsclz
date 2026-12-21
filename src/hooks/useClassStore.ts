@@ -41,12 +41,16 @@ function writeLS<T>(key: string, value: T): void {
 const GROUP_LINK_HINT =
   'To save WhatsApp group links, the database needs a one-time upgrade. Run supabase/upgrade-whatsapp-group-link.sql in the Supabase SQL Editor (safe to run again).';
 
+const STUDENT_PHONE_HINT =
+  "To save the student's own phone number, the database needs a one-time upgrade. Run supabase/upgrade-student-phone.sql in the Supabase SQL Editor (safe to run again).";
+
 const UPGRADE_HINT =
   'The database needs a one-time upgrade. Run supabase/upgrade-private-classes.sql in the Supabase SQL Editor (safe to run again).';
 
 /** Friendlier message when the Supabase upgrade script hasn't been run yet. */
 function dbErrorMessage(err: { message: string; code?: string }): string {
   if (/whatsapp_group_link/.test(err.message)) return GROUP_LINK_HINT;
+  if (/student_whatsapp/.test(err.message)) return STUDENT_PHONE_HINT;
   if (err.code === '42703' || err.code === '23514' || err.code === '42P01' || err.code === 'PGRST205' || /cancelled_classes/.test(err.message) || /daily_fee|"kind"|"name"|'fee'|"fee"/.test(err.message)) {
     return UPGRADE_HINT;
   }
@@ -203,11 +207,13 @@ export function useClassStore(isAuthenticated: boolean) {
     async (input: {
       name: string;
       class_id: string;
+      student_whatsapp?: string;
       parent_whatsapp: string;
       fee_type: FeeType;
     }): Promise<Student | null> => {
       const cls = classes.find((c) => c.id === input.class_id);
       if (!cls) return null;
+      const studentPhone = input.student_whatsapp?.trim() ?? '';
 
       const studentCode = generateStudentCode(
         cls,
@@ -221,6 +227,8 @@ export function useClassStore(isAuthenticated: boolean) {
             student_code: studentCode,
             name: input.name.trim(),
             class_id: input.class_id,
+            // Left out when empty, so adding keeps working before the database upgrade.
+            ...(studentPhone ? { student_whatsapp: studentPhone } : {}),
             parent_whatsapp: input.parent_whatsapp.trim(),
             fee_type: input.fee_type,
             active: true,
@@ -229,7 +237,7 @@ export function useClassStore(isAuthenticated: boolean) {
           .single();
 
         if (err) {
-          setError(err.message);
+          setError(dbErrorMessage(err));
           return null;
         }
         const created = data as Student;
@@ -242,6 +250,7 @@ export function useClassStore(isAuthenticated: boolean) {
         student_code: studentCode,
         name: input.name.trim(),
         class_id: input.class_id,
+        student_whatsapp: studentPhone,
         parent_whatsapp: input.parent_whatsapp.trim(),
         fee_type: input.fee_type,
         active: true,
@@ -256,7 +265,7 @@ export function useClassStore(isAuthenticated: boolean) {
   const updateStudent = useCallback(
     async (
       studentId: string,
-      patch: Partial<Pick<Student, 'name' | 'class_id' | 'parent_whatsapp' | 'fee_type' | 'active'>>
+      patch: Partial<Pick<Student, 'name' | 'class_id' | 'student_whatsapp' | 'parent_whatsapp' | 'fee_type' | 'active'>>
     ) => {
       setStudents((prev) =>
         prev
@@ -265,7 +274,7 @@ export function useClassStore(isAuthenticated: boolean) {
       );
       if (isSupabaseConfigured && supabase) {
         const { error: err } = await supabase.from('students').update(patch).eq('id', studentId);
-        if (err) setError(err.message);
+        if (err) setError(dbErrorMessage(err));
       }
     },
     []
@@ -448,7 +457,7 @@ export function useClassStore(isAuthenticated: boolean) {
   }, []);
 
   const loadSampleStudents = useCallback(async () => {
-    const samples: Array<{ name: string; class_id: string; parent_whatsapp: string; fee_type: FeeType }> = [
+    const samples: Array<{ name: string; class_id: string; student_whatsapp?: string; parent_whatsapp: string; fee_type: FeeType }> = [
       { name: 'Kasun Perera', class_id: 'ja-ela-g10', parent_whatsapp: '0771234567', fee_type: 'full' },
       { name: 'Nethmi Silva', class_id: 'ja-ela-g10', parent_whatsapp: '0712345678', fee_type: 'half' },
       { name: 'Dinuka Fernando', class_id: 'ja-ela-g12', parent_whatsapp: '0763456789', fee_type: 'full' },

@@ -25,7 +25,7 @@ import {
   Town,
 } from '../types';
 import { formatReadableDate, getTodayISO } from '../utils/dates';
-import { buildAbsentMessage, openWhatsApp } from '../utils/whatsapp';
+import { buildAbsentMessage, openWhatsApp, parentPhone } from '../utils/whatsapp';
 import { ClassSelector } from './ClassSelector';
 import { ScheduleStrip } from './ScheduleStrip';
 import { CalendarSchedule, pickCurrentSession } from '../hooks/useCalendarSchedule';
@@ -299,7 +299,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
   const handleSendAbsentWA = (s: Student) => {
     const msg = buildAbsentMessage(s, currentClass, date);
-    openWhatsApp(s.parent_whatsapp, msg);
+    openWhatsApp(parentPhone(s), msg);
   };
 
   // Nothing to show yet in this section (e.g. no Individual & Group classes)

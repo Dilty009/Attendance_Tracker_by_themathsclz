@@ -38,12 +38,40 @@ export function formatFeeTypeSinhala(feeType: FeeType): string {
  * Formats Sri Lankan mobile numbers to international WhatsApp format (e.g. 0771234567 -> 94771234567)
  */
 export function formatSriLankaWhatsAppNumber(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
+  // 0094771234567 and +94 077 123 4567 are also typed by hand.
+  const digits = raw.replace(/\D/g, '').replace(/^00/, '').replace(/^940/, '94');
   if (!digits) return '';
   if (digits.startsWith('94')) return digits;
   if (digits.startsWith('0') && digits.length === 10) return `94${digits.slice(1)}`;
   if (digits.length === 9 && digits.startsWith('7')) return `94${digits}`;
   return digits;
+}
+
+/** Number for the student's own messages (QR card); the parent's when the student has no phone. */
+export function studentPhone(s: Student): string {
+  return s.student_whatsapp?.trim() || s.parent_whatsapp.trim();
+}
+
+/** Number for parent messages (absence, receipts, reminders); the student's when the parent has no phone. */
+export function parentPhone(s: Student): string {
+  return s.parent_whatsapp.trim() || (s.student_whatsapp?.trim() ?? '');
+}
+
+export interface PhoneContact {
+  who: 'student' | 'parent';
+  phone: string;
+}
+
+/** Every number saved for a student. A number entered for both is listed once. */
+export function phoneContacts(s: Student): PhoneContact[] {
+  const contacts: PhoneContact[] = [];
+  const student = s.student_whatsapp?.trim();
+  const parent = s.parent_whatsapp.trim();
+  if (student) contacts.push({ who: 'student', phone: student });
+  if (parent && (!student || formatSriLankaWhatsAppNumber(parent) !== formatSriLankaWhatsAppNumber(student))) {
+    contacts.push({ who: 'parent', phone: parent });
+  }
+  return contacts;
 }
 
 export function openWhatsApp(phone: string, message: string): void {
@@ -151,7 +179,18 @@ export function isWhatsAppGroupLink(link: string): boolean {
   return /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/i.test(normalizeGroupLink(link));
 }
 
-/** Welcome message with the class's WhatsApp group invite link, sent to a new student's parent. */
+/** Message with a link that opens the student's QR card (WhatsApp links can't carry an image). */
+export function buildQrCardMessage(student: Student, cls: ClassGroup, cardUrl: string): string {
+  return [
+    `ආයුබෝවන්,`,
+    `${student.name} (${classDescriptorSi(cls)}) පන්තියට පැමිණීම සලකුණු කරන QR කාඩ්පත පහත link එකෙන් ලබාගන්න:`,
+    cardUrl,
+    `එය phone එකට save කරගෙන, පන්තියට එන විට පෙන්වන්න.`,
+    `ස්තූතියි!`,
+  ].join('\n');
+}
+
+/** Welcome message with the class's WhatsApp group invite link, sent to a new student and their parent. */
 export function buildGroupInviteMessage(student: Student, cls: ClassGroup): string {
   return [
     `ආයුබෝවන්,`,

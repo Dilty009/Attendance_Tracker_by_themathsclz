@@ -19,6 +19,7 @@ import {
   buildPaymentReceiptMessage,
   formatMonthEnglish,
   openWhatsApp,
+  parentPhone,
 } from '../utils/whatsapp';
 import { ClassSelector } from './ClassSelector';
 
@@ -191,7 +192,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
       rec.card_type,
       rec.paid_at
     );
-    openWhatsApp(s.parent_whatsapp, msg);
+    openWhatsApp(parentPhone(s), msg);
   };
 
   // ---- Per-day payments (Individual & Group) ----
@@ -211,7 +212,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     const paid = days.filter((d) => d.payment);
     const amount = paid.reduce((sum, d) => sum + (d.payment?.amount ?? 0), 0);
     openWhatsApp(
-      s.parent_whatsapp,
+      parentPhone(s),
       buildDayReceiptMessage(s, currentClass, paid.map((d) => d.date), amount)
     );
   };
@@ -219,7 +220,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   const sendDayReminder = (s: Student, unpaid: ClassDay[]) => {
     const amount = unpaid.reduce((sum, d) => sum + d.fee, 0);
     openWhatsApp(
-      s.parent_whatsapp,
+      parentPhone(s),
       buildDayReminderMessage(s, currentClass, unpaid.map((d) => d.date), amount)
     );
   };
@@ -227,7 +228,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   const handleSendReminder = (s: Student) => {
     const expected = feeFor(s);
     const msg = buildFeeReminderMessage(s, currentClass, month, expected);
-    openWhatsApp(s.parent_whatsapp, msg);
+    openWhatsApp(parentPhone(s), msg);
   };
 
   // Nothing to show yet in this section (e.g. no Individual & Group classes)
