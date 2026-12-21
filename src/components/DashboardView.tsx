@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import {
   ArrowRight,
+  ChevronRight,
   CalendarDays,
   Settings2,
   CalendarCheck,
@@ -36,6 +37,8 @@ interface DashboardViewProps {
   payments: PaymentRecord[];
   cancelled: CancelledClass[];
   onJumpToClass: (town: Town, classId: string, tab: TabKey) => void;
+  /** Opens the list of who paid and who didn't for one section. */
+  onOpenIncome: (town: Town) => void;
   onLoadSamples: () => Promise<void>;
   schedule: CalendarSchedule;
   onOpenCalendarSettings: () => void;
@@ -49,6 +52,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   payments,
   cancelled,
   onJumpToClass,
+  onOpenIncome,
   onLoadSamples,
   schedule,
   onOpenCalendarSettings,
@@ -66,6 +70,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
 
     const collected = monthPayments.reduce((sum, p) => sum + p.amount, 0);
+    const collectedByTown: Record<Town, number> = { 'Ja-Ela': 0, Welipillewa: 0, Private: 0 };
+    for (const p of monthPayments) {
+      const cls = classMap.get(p.class_id);
+      if (cls) collectedByTown[cls.town] += p.amount;
+    }
     let pending = 0;
     let unpaidCount = 0;
 
@@ -93,6 +102,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return {
       totalStudents: students.length,
       collected,
+      collectedByTown,
       pending,
       unpaidCount,
       todayPresent,
@@ -155,7 +165,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span className="text-[#f05a72] text-xl font-bold mr-1">Rs.</span>
             {stats.collected.toLocaleString()}
           </div>
-          <div className="relative mt-4 pt-3 border-t border-white/10 text-xs text-white/70 flex items-center justify-between">
+          {/* Collected per institute, and from Individual & Group classes */}
+          <ul className="relative mt-4 pt-3 border-t border-white/10">
+            {SECTION_ORDER.map((town) => (
+              <li key={town}>
+                <button
+                  type="button"
+                  onClick={() => onOpenIncome(town)}
+                  className="w-[calc(100%+1rem)] -mx-2 px-2 min-h-11 flex items-center justify-between gap-3 rounded-xl text-left text-[13px] hover:bg-white/10 active:bg-white/15 transition"
+                >
+                  <span className="min-w-0">
+                    <span className="font-semibold text-white/90">{SECTIONS[town].title}</span>
+                    {town !== 'Private' && (
+                      <span className="text-[11px] text-white/60"> · {SECTIONS[town].subtitle}</span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-1 font-bold text-white whitespace-nowrap tabular-nums">
+                    Rs. {stats.collectedByTown[town].toLocaleString()}
+                    <ChevronRight className="w-4 h-4 text-white/50" />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="relative mt-3 pt-3 border-t border-white/10 text-xs text-white/70 flex items-center justify-between">
             <span>
               Pending <span className="font-bold text-white">Rs. {stats.pending.toLocaleString()}</span>
             </span>
