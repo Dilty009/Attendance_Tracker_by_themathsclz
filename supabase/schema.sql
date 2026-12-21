@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS public.classes (
 CREATE TABLE IF NOT EXISTS public.students (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_code TEXT UNIQUE NOT NULL,
+  qr_code TEXT, -- code on the QR card, shared by the student's rows in other classes; empty = student_code
   name TEXT NOT NULL,
   class_id TEXT NOT NULL REFERENCES public.classes(id) ON DELETE CASCADE,
   student_whatsapp TEXT NOT NULL DEFAULT '', -- student's own number (optional)
@@ -70,6 +71,7 @@ CREATE TABLE IF NOT EXISTS public.cancelled_classes (
 );
 
 CREATE INDEX IF NOT EXISTS idx_students_class_id ON public.students(class_id);
+CREATE INDEX IF NOT EXISTS idx_students_qr_code ON public.students(qr_code);
 CREATE INDEX IF NOT EXISTS idx_attendance_class_date ON public.attendance(class_id, date);
 CREATE INDEX IF NOT EXISTS idx_payments_class_month ON public.payments(class_id, month);
 

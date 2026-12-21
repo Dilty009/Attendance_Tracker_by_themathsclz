@@ -40,7 +40,7 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
     try {
       const res = await fetch(dataUrl);
       const blob = await res.blob();
-      const file = new File([blob], `${student.student_code}-QR.png`, { type: 'image/png' });
+      const file = new File([blob], `${card.code}-QR.png`, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           title: `${student.name} - Class QR Card`,
@@ -61,7 +61,7 @@ export const QRCardModal: React.FC<QRCardModalProps> = ({ student, classGroup, o
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div>
             <h3 className="font-bold text-slate-900">Student QR ID Card</h3>
-            <p className="text-xs text-slate-500">{student.student_code}</p>
+            <p className="text-xs text-slate-500">{card.code}</p>
           </div>
           <button
             type="button"
