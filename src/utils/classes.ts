@@ -30,6 +30,12 @@ export function classLongLabel(c: ClassGroup): string {
   return `${SECTIONS[c.town].title} (${c.town}) · Grade ${c.grade} ${c.subject}`;
 }
 
+/** Sinhala description with the institute: "SIP College (ජා-ඇළ) - 6 ශ්‍රේණිය ගණිතය". */
+export function classDescriptorWithInstituteSi(c: ClassGroup): string {
+  if (isPrivateClass(c)) return classDescriptorSi(c);
+  return `${SECTIONS[c.town].title} (${c.town_si}) - ${c.grade} ශ්‍රේණිය ${c.subject_si}`;
+}
+
 /** Sinhala description used in WhatsApp messages, without the word "පන්තිය". */
 export function classDescriptorSi(c: ClassGroup): string {
   if (isPrivateClass(c)) return `${c.name ?? ''} ${c.subject_si}`.trim();

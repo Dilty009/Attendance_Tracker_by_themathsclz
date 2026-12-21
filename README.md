@@ -11,6 +11,8 @@ A mobile-first Progressive Web App (PWA) designed for iPhone to track weekly stu
 - **Individual & Group**: your own classes, named like your calendar events (e.g. `GROUP CS - CM27`), charged per class day (agreed fee, can be changed for a single day)
 
 > **Upgrading an existing Supabase project?** Run [`supabase/upgrade-private-classes.sql`](supabase/upgrade-private-classes.sql) once in the SQL Editor to enable Individual & Group classes. It keeps all existing data.
+>
+> To save each class's **WhatsApp group link** (sent to new students in one tap), also run [`supabase/upgrade-whatsapp-group-link.sql`](supabase/upgrade-whatsapp-group-link.sql) once.
 
 ## Features
 - **1-Tap Attendance Checklist** + **Live Camera QR Code Scanner**

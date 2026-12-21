@@ -38,11 +38,15 @@ function writeLS<T>(key: string, value: T): void {
   }
 }
 
+const GROUP_LINK_HINT =
+  'To save WhatsApp group links, the database needs a one-time upgrade. Run supabase/upgrade-whatsapp-group-link.sql in the Supabase SQL Editor (safe to run again).';
+
 const UPGRADE_HINT =
   'The database needs a one-time upgrade. Run supabase/upgrade-private-classes.sql in the Supabase SQL Editor (safe to run again).';
 
 /** Friendlier message when the Supabase upgrade script hasn't been run yet. */
 function dbErrorMessage(err: { message: string; code?: string }): string {
+  if (/whatsapp_group_link/.test(err.message)) return GROUP_LINK_HINT;
   if (err.code === '42703' || err.code === '23514' || err.code === '42P01' || err.code === 'PGRST205' || /cancelled_classes/.test(err.message) || /daily_fee|"kind"|"name"|'fee'|"fee"/.test(err.message)) {
     return UPGRADE_HINT;
   }
@@ -167,7 +171,7 @@ export function useClassStore(isAuthenticated: boolean) {
   const updateClass = useCallback(
     async (
       classId: string,
-      patch: Partial<Pick<ClassGroup, 'name' | 'subject' | 'subject_si' | 'daily_fee' | 'monthly_fee'>>
+      patch: Partial<Pick<ClassGroup, 'name' | 'subject' | 'subject_si' | 'daily_fee' | 'monthly_fee' | 'whatsapp_group_link'>>
     ) => {
       setClasses((prev) => prev.map((c) => (c.id === classId ? { ...c, ...patch } : c)));
       if (isSupabaseConfigured && supabase) {

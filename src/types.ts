@@ -21,6 +21,8 @@ export interface ClassGroup {
   name?: string | null;
   /** Private classes: fee per class day agreed with parents (Rs.). */
   daily_fee?: number | null;
+  /** Invite link of the class's WhatsApp group, e.g. https://chat.whatsapp.com/AbC123. */
+  whatsapp_group_link?: string | null;
 }
 
 export interface Student {

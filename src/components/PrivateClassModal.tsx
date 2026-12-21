@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Trash2, UsersRound, X } from 'lucide-react';
 import { ClassGroup, Subject } from '../types';
 import { makePrivateClassId } from '../utils/classes';
+import { normalizeGroupLink } from '../utils/whatsapp';
+import { GroupLinkField } from './GroupLinkField';
 
 interface Props {
   /** Class to edit; omit to create a new one. */
@@ -30,6 +32,7 @@ export const PrivateClassModal: React.FC<Props> = ({
     existing?.subject ?? (/\bcm\d|combined|a\/?l/i.test(presetName) ? 'Combined Mathematics' : 'Mathematics')
   );
   const [dailyFee, setDailyFee] = useState(String(existing?.daily_fee ?? ''));
+  const [groupLink, setGroupLink] = useState(existing?.whatsapp_group_link ?? '');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -53,6 +56,10 @@ export const PrivateClassModal: React.FC<Props> = ({
       subject,
       subject_si: SUBJECT_SI[subject],
       daily_fee: Math.max(0, Math.round(Number(dailyFee) || 0)),
+      // Left out when empty, so creating a class works before the database upgrade.
+      ...(normalizeGroupLink(groupLink) || existing?.whatsapp_group_link
+        ? { whatsapp_group_link: normalizeGroupLink(groupLink) || null }
+        : {}),
     });
     setSaving(false);
     if (ok) onClose();
@@ -143,6 +150,8 @@ export const PrivateClassModal: React.FC<Props> = ({
               on the Attendance screen. Monthly fee = the fees of the days the student attended.
             </p>
           </div>
+
+          <GroupLinkField value={groupLink} onChange={setGroupLink} />
 
           <button
             type="submit"
