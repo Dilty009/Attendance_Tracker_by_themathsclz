@@ -116,7 +116,8 @@ export async function renderQrCard(card: QrCard): Promise<string> {
   ctx.fillText(
     card.classLabel,
     width / 2,
-    228
+    228,
+    width - 40
   );
 
   // Generate QR into offscreen canvas

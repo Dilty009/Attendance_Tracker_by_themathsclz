@@ -88,7 +88,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
             >
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-bold max-w-[11rem] truncate">
-                  {priv ? cls.name : `Gr ${cls.grade}`}
+                  {cls.name || `Gr ${cls.grade}`}
                 </span>
                 {count > 0 && (
                   <span

@@ -211,11 +211,9 @@ export function matchClass(
   if (manual === IGNORE) return null;
   if (manual && classes.some((c) => c.id === manual)) return manual;
 
-  // Private (individual / group) classes: the event title is the class name.
+  // The event title is the name of a class (individual, group or a renamed institute class).
   const norm = normaliseTitle(title);
-  const named = classes.find(
-    (c) => (c.kind === 'private' || c.town === 'Private') && c.name && normaliseTitle(c.name) === norm
-  );
+  const named = classes.find((c) => c.name && normaliseTitle(c.name) === norm);
   if (named) return named.id;
 
   // Group / individual events never auto-match an institute class.
