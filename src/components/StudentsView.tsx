@@ -59,6 +59,8 @@ interface StudentsViewProps {
   ) => Promise<void>;
   onDeleteStudent: (studentId: string) => Promise<void>;
   onUpdateClassFee: (classId: string, monthlyFee: number) => Promise<void>;
+  /** Renames an institute class; null goes back to "Grade 13". */
+  onRenameClass: (classId: string, name: string | null) => Promise<void>;
   onUpdateClassGroupLink: (classId: string, link: string | null) => Promise<void>;
   onAddPrivateClass: () => void;
   onEditClass: (classId: string) => void;
@@ -77,6 +79,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onUpdateStudent,
   onDeleteStudent,
   onUpdateClassFee,
+  onRenameClass,
   onUpdateClassGroupLink,
   onAddPrivateClass,
   onEditClass,
@@ -91,6 +94,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [reviewingDuplicates, setReviewingDuplicates] = useState(false);
   const [editingFee, setEditingFee] = useState(false);
   const [feeInput, setFeeInput] = useState('');
+  const [classNameInput, setClassNameInput] = useState('');
   const [groupLinkInput, setGroupLinkInput] = useState('');
   // Sheet for sending the class's WhatsApp group link: after adding a student, or from their card.
   const [sendSheet, setSendSheet] = useState<{ student: Student; isNew: boolean } | null>(null);
@@ -216,6 +220,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       onEditClass(currentClass.id);
       return;
     }
+    setClassNameInput(currentClass.name ?? '');
     setFeeInput(String(currentClass.monthly_fee));
     setGroupLinkInput(currentClass.whatsapp_group_link ?? '');
     setEditingFee(true);
@@ -226,6 +231,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     const num = parseInt(feeInput, 10);
     if (!isNaN(num) && num >= 0) {
       if (num !== currentClass.monthly_fee) await onUpdateClassFee(currentClass.id, num);
+      const newName = classNameInput.trim();
+      if (newName !== (currentClass.name ?? '')) await onRenameClass(currentClass.id, newName || null);
       const link = normalizeGroupLink(groupLinkInput);
       if (link !== (currentClass.whatsapp_group_link ?? '')) {
         await onUpdateClassGroupLink(currentClass.id, link || null);
@@ -669,6 +676,24 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             </p>
             <form onSubmit={saveClassFee} className="mt-4 space-y-4">
               <div>
+                <label htmlFor="className" className="block text-xs font-semibold text-slate-500 mb-1">
+                  Class name (optional)
+                </label>
+                <input
+                  id="className"
+                  type="text"
+                  maxLength={40}
+                  value={classNameInput}
+                  onChange={(e) => setClassNameInput(e.target.value)}
+                  placeholder={`Grade ${currentClass.grade}`}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base font-bold outline-none focus:border-blue-500"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Shown in the app, on QR cards and in WhatsApp messages. Leave empty to use
+                  Grade {currentClass.grade}.
+                </p>
+              </div>
+              <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">
                   Full Monthly Fee (Rs.)
                 </label>
@@ -677,7 +702,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   min={0}
                   step={100}
                   required
-                  autoFocus
                   value={feeInput}
                   onChange={(e) => setFeeInput(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base font-bold outline-none focus:border-blue-500"

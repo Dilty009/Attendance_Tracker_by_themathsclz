@@ -17,7 +17,10 @@ export interface ClassGroup {
   day_of_week?: string;
   /** 'private' classes are named freely and charged by the hour. */
   kind?: ClassKind | null;
-  /** Display name for private classes, e.g. "Ayashi G11" or "GROUP CS - CM27". */
+  /**
+   * Display name, e.g. "Ayashi G11" or "GROUP CS - CM27". Optional for institute classes,
+   * where it replaces "Grade 13" (e.g. "CM27 Theory").
+   */
   name?: string | null;
   /** Private classes: fee per class day agreed with parents (Rs.). */
   daily_fee?: number | null;
