@@ -13,13 +13,15 @@ A mobile-first Progressive Web App (PWA) designed for iPhone to track weekly stu
 > **Upgrading an existing Supabase project?** Run [`supabase/upgrade-private-classes.sql`](supabase/upgrade-private-classes.sql) once in the SQL Editor to enable Individual & Group classes. It keeps all existing data.
 >
 > To save each class's **WhatsApp group link** (sent to new students in one tap), also run [`supabase/upgrade-whatsapp-group-link.sql`](supabase/upgrade-whatsapp-group-link.sql) once.
+>
+> To save the **student's own phone number** next to the parent's, also run [`supabase/upgrade-student-phone.sql`](supabase/upgrade-student-phone.sql) once. Numbers already saved stay as the parent's.
 
 ## Features
 - **1-Tap Attendance Checklist** + **Live Camera QR Code Scanner**
 - **Student QR ID Cards** (auto-generated, downloadable PNG & iPhone Share Sheet to WhatsApp)
 - **Monthly Fee Tracking** (Full Fee, Half Card, Free Card + editable monthly fee per class)
 - **Inline Fee Status** while taking attendance & scanning QR codes
-- **1-Tap Sinhala WhatsApp Messages:** Absent Alerts, Payment Receipts, and Fee Reminders
+- **1-Tap Sinhala WhatsApp Messages:** Absent Alerts, Payment Receipts, and Fee Reminders to the parent; the QR card to the student; the class group link to both. If only one number is saved, everything goes to that one
 - **Cloud Sync + Teacher Login** via Supabase (Free Tier), with automatic Local Mode fallback
 
 ---

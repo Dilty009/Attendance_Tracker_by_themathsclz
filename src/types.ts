@@ -30,6 +30,9 @@ export interface Student {
   student_code: string;
   name: string;
   class_id: string;
+  /** Student's own number; '' when they have no phone. Missing before the database upgrade. */
+  student_whatsapp?: string | null;
+  /** Parent's number; '' when they have no phone. */
   parent_whatsapp: string;
   fee_type: FeeType;
   active: boolean;
