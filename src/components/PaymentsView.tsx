@@ -42,6 +42,8 @@ interface PaymentsViewProps {
   onRemovePayment: (studentId: string, month: string) => Promise<void>;
   onAddPrivateClass: () => void;
   onEditPrivateClass: (classId: string) => void;
+  /** Month to start on; the current month when omitted. */
+  initialMonth?: string;
 }
 
 export const PaymentsView: React.FC<PaymentsViewProps> = ({
@@ -57,8 +59,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   onRemovePayment,
   onAddPrivateClass,
   onEditPrivateClass,
+  initialMonth,
 }) => {
-  const [month, setMonth] = useState<string>(getCurrentMonthISO());
+  const [month, setMonth] = useState<string>(initialMonth ?? getCurrentMonthISO());
   const [filter, setFilter] = useState<'all' | 'unpaid' | 'paid'>('all');
   const [payingStudent, setPayingStudent] = useState<Student | null>(null);
   const [payCardType, setPayCardType] = useState<FeeType>('full');

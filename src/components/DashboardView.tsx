@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import {
   ArrowRight,
+  ChevronRight,
   CalendarDays,
   Settings2,
   CalendarCheck,
@@ -36,6 +37,8 @@ interface DashboardViewProps {
   payments: PaymentRecord[];
   cancelled: CancelledClass[];
   onJumpToClass: (town: Town, classId: string, tab: TabKey) => void;
+  /** Opens the list of who paid and who didn't for one section. */
+  onOpenIncome: (town: Town) => void;
   onLoadSamples: () => Promise<void>;
   schedule: CalendarSchedule;
   onOpenCalendarSettings: () => void;
@@ -49,6 +52,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   payments,
   cancelled,
   onJumpToClass,
+  onOpenIncome,
   onLoadSamples,
   schedule,
   onOpenCalendarSettings,
@@ -162,18 +166,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {stats.collected.toLocaleString()}
           </div>
           {/* Collected per institute, and from Individual & Group classes */}
-          <ul className="relative mt-4 pt-3 border-t border-white/10 space-y-2">
+          <ul className="relative mt-4 pt-3 border-t border-white/10">
             {SECTION_ORDER.map((town) => (
-              <li key={town} className="flex items-start justify-between gap-3 text-[13px]">
-                <div className="min-w-0">
-                  <span className="font-semibold text-white/90">{SECTIONS[town].title}</span>
-                  {town !== 'Private' && (
-                    <span className="text-[11px] text-white/60"> · {SECTIONS[town].subtitle}</span>
-                  )}
-                </div>
-                <span className="font-bold text-white whitespace-nowrap tabular-nums">
-                  Rs. {stats.collectedByTown[town].toLocaleString()}
-                </span>
+              <li key={town}>
+                <button
+                  type="button"
+                  onClick={() => onOpenIncome(town)}
+                  className="w-[calc(100%+1rem)] -mx-2 px-2 min-h-11 flex items-center justify-between gap-3 rounded-xl text-left text-[13px] hover:bg-white/10 active:bg-white/15 transition"
+                >
+                  <span className="min-w-0">
+                    <span className="font-semibold text-white/90">{SECTIONS[town].title}</span>
+                    {town !== 'Private' && (
+                      <span className="text-[11px] text-white/60"> · {SECTIONS[town].subtitle}</span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-1 font-bold text-white whitespace-nowrap tabular-nums">
+                    Rs. {stats.collectedByTown[town].toLocaleString()}
+                    <ChevronRight className="w-4 h-4 text-white/50" />
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
