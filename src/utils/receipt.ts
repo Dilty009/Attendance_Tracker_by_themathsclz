@@ -1,9 +1,15 @@
-import { ClassGroup, PaymentRecord, Student } from '../types';
+import { ClassGroup, FeeType, PaymentRecord, Student } from '../types';
 import { CARD_BLACK, CARD_FONT, CARD_FOOTER_HEIGHT, CARD_HEADER_HEIGHT, CARD_RED, drawCardFrame, roundRect } from './cardCanvas';
-import { classDescriptorWithInstituteSi } from './classes';
+import { classLongLabel } from './classes';
 import { formatReadableDate } from './dates';
 import { cardCode } from './people';
-import { formatFeeTypeSinhala, formatMonthSinhala } from './whatsapp';
+import { formatMonthEnglish } from './whatsapp';
+
+const FEE_TYPE_LABELS: Record<FeeType, string> = {
+  full: 'Full fee',
+  half: 'Half card',
+  free: 'Free card',
+};
 
 /** What is printed on a fee receipt. */
 export interface Receipt {
@@ -26,11 +32,11 @@ export function monthReceipt(student: Student, cls: ClassGroup, payment: Payment
   return {
     code: cardCode(student),
     name: student.name,
-    classLabel: classDescriptorWithInstituteSi(cls),
+    classLabel: classLongLabel(cls),
     month: payment.month,
     amount: payment.amount,
     paidOn: formatReadableDate(payment.paid_at),
-    feeType: formatFeeTypeSinhala(payment.card_type),
+    feeType: FEE_TYPE_LABELS[payment.card_type],
   };
 }
 
@@ -47,7 +53,7 @@ export function dayReceipt(
   return {
     code: cardCode(student),
     name: student.name,
-    classLabel: classDescriptorWithInstituteSi(cls),
+    classLabel: classLongLabel(cls),
     month,
     amount: payments.reduce((sum, p) => sum + p.amount, 0),
     paidOn:
@@ -73,11 +79,11 @@ const rupees = (amount: number) => `Rs. ${amount.toLocaleString('en-US')}`;
 /** Draws the receipt and returns it as a PNG file. */
 export async function renderReceipt(receipt: Receipt): Promise<File> {
   const rows: Array<[label: string, value: string]> = [
-    ['පන්තිය', receipt.classLabel],
-    ['මාසය', formatMonthSinhala(receipt.month)],
+    ['Class', receipt.classLabel],
+    ['Month', formatMonthEnglish(receipt.month)],
   ];
-  if (receipt.feeType) rows.push(['ගාස්තු වර්ගය', receipt.feeType]);
-  rows.push(['ගෙවූ දිනය', receipt.paidOn]);
+  if (receipt.feeType) rows.push(['Fee type', receipt.feeType]);
+  rows.push(['Paid on', receipt.paidOn]);
 
   const days = receipt.days ?? [];
   const rowsTop = CARD_HEADER_HEIGHT + 318;
@@ -93,14 +99,14 @@ export async function renderReceipt(receipt: Receipt): Promise<File> {
   if (!ctx) throw new Error('Canvas is not supported');
   ctx.scale(SCALE, SCALE);
 
-  await drawCardFrame(ctx, WIDTH, height, 'PAYMENT RECEIPT  •  The Maths Class');
+  await drawCardFrame(ctx, WIDTH, height, 'Please keep this receipt for your records');
 
   // Title
   const top = CARD_HEADER_HEIGHT;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#525252';
   ctx.font = `700 24px ${CARD_FONT}`;
-  ctx.fillText('ගාස්තු ලදුපත  •  PAYMENT RECEIPT', WIDTH / 2, top + 50);
+  ctx.fillText('PAYMENT RECEIPT', WIDTH / 2, top + 50);
 
   // Amount inside a thin red frame
   ctx.strokeStyle = CARD_RED;
@@ -112,7 +118,7 @@ export async function renderReceipt(receipt: Receipt): Promise<File> {
   ctx.fillText(rupees(receipt.amount), WIDTH / 2, top + 143, WIDTH - MARGIN * 2 - 40);
   ctx.fillStyle = '#047857';
   ctx.font = `700 22px ${CARD_FONT}`;
-  ctx.fillText('✓ සාර්ථකව ගෙවා ඇත', WIDTH / 2, top + 182);
+  ctx.fillText('✓ Paid successfully', WIDTH / 2, top + 182);
 
   // Student name and code
   ctx.fillStyle = CARD_BLACK;
@@ -134,7 +140,7 @@ export async function renderReceipt(receipt: Receipt): Promise<File> {
     ctx.textAlign = 'right';
     ctx.fillStyle = CARD_BLACK;
     ctx.font = `700 21px ${CARD_FONT}`;
-    ctx.fillText(value, WIDTH - MARGIN, y + 35, 410);
+    ctx.fillText(value, WIDTH - MARGIN, y + 35, 450);
   });
 
   // Paid class days
@@ -145,7 +151,7 @@ export async function renderReceipt(receipt: Receipt): Promise<File> {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#737373';
     ctx.font = `600 19px ${CARD_FONT}`;
-    ctx.fillText(`ගෙවූ පන්ති දින (${days.length})`, MARGIN + 22, daysTop + 36);
+    ctx.fillText(`Class days paid (${days.length})`, MARGIN + 22, daysTop + 36);
     days.forEach((d, i) => {
       const y = daysTop + 58 + i * 40 + 22;
       ctx.fillStyle = CARD_BLACK;
@@ -160,7 +166,7 @@ export async function renderReceipt(receipt: Receipt): Promise<File> {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#525252';
   ctx.font = `600 21px ${CARD_FONT}`;
-  ctx.fillText('ස්තූතියි!', WIDTH / 2, thanksY);
+  ctx.fillText('Thank you!', WIDTH / 2, thanksY);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('Could not create the receipt image');

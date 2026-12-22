@@ -1,5 +1,5 @@
 import { classDescriptorSi, classDescriptorWithInstituteSi } from './classes';
-import { ClassGroup, FeeType, Student } from '../types';
+import { ClassGroup, Student } from '../types';
 
 const SINHALA_MONTHS: Record<string, string> = {
   '01': 'ජනවාරි',
@@ -26,12 +26,6 @@ export function formatMonthEnglish(ym: string): string {
   const [year, month] = ym.split('-');
   const date = new Date(Number(year), Number(month) - 1, 1);
   return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-}
-
-export function formatFeeTypeSinhala(feeType: FeeType): string {
-  if (feeType === 'free') return 'නොමිලේ කාඩ්පත';
-  if (feeType === 'half') return 'අර්ධ ගාස්තු කාඩ්පත';
-  return 'සම්පූර්ණ ගාස්තුව';
 }
 
 /**
