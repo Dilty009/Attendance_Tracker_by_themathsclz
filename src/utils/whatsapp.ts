@@ -74,6 +74,11 @@ export function phoneContacts(s: Student): PhoneContact[] {
   return contacts;
 }
 
+/** Opens the chat with this number only, with nothing typed. */
+export function openWhatsAppChat(phone: string): void {
+  window.open(`https://wa.me/${formatSriLankaWhatsAppNumber(phone)}`, '_blank', 'noopener,noreferrer');
+}
+
 export function openWhatsApp(phone: string, message: string): void {
   const formatted = formatSriLankaWhatsAppNumber(phone);
   const encoded = encodeURIComponent(message);
@@ -88,23 +93,6 @@ export function buildAbsentMessage(student: Student, cls: ClassGroup, date: stri
     `ආයුබෝවන්,`,
     `${student.name} අද (${date}) ${classDescriptorSi(cls)} පන්තියට පැමිණ නැත.`,
     `කරුණාකර මේ පිළිබඳව අවධානය යොමු කරන්න.`,
-    `ස්තූතියි!`,
-  ].join('\n');
-}
-
-export function buildPaymentReceiptMessage(
-  student: Student,
-  cls: ClassGroup,
-  month: string,
-  amount: number,
-  cardType: FeeType,
-  paidAt: string
-): string {
-  const monthSi = formatMonthSinhala(month);
-  const cardSi = formatFeeTypeSinhala(cardType);
-  return [
-    `ආයුබෝවන්,`,
-    `${student.name} (${classDescriptorSi(cls)}) සඳහා ${monthSi} මාසයේ පන්ති ගාස්තුව (රු. ${amount.toLocaleString()} - ${cardSi}) ${paidAt} දින සාර්ථකව ගෙවා ඇත.`,
     `ස්තූතියි!`,
   ].join('\n');
 }
@@ -126,24 +114,6 @@ export function buildFeeReminderMessage(
 /** "2026-12-06" -> "12/06"; several dates joined with commas. */
 function formatDaysShort(dates: string[]): string {
   return dates.map((d) => `${d.slice(5, 7)}/${d.slice(8, 10)}`).join(', ');
-}
-
-/** Receipt for Individual & Group classes, which are paid per class day. */
-export function buildDayReceiptMessage(
-  student: Student,
-  cls: ClassGroup,
-  dates: string[],
-  amount: number
-): string {
-  const when =
-    dates.length === 1
-      ? `${dates[0]} දින පන්තියේ`
-      : `පන්ති දින ${dates.length}ක (${formatDaysShort(dates)})`;
-  return [
-    `ආයුබෝවන්,`,
-    `${student.name} (${classDescriptorSi(cls)}) සඳහා ${when} ගාස්තුව රු. ${amount.toLocaleString()} සාර්ථකව ගෙවා ඇත.`,
-    `ස්තූතියි!`,
-  ].join('\n');
 }
 
 /** Reminder for unpaid class days (Individual & Group classes). */
