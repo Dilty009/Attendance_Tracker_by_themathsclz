@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { ClassGroup, Student } from '../types';
+import { CARD_BLACK, CARD_FONT, CARD_RED, drawCardFrame, roundRect } from './cardCanvas';
 import { classLongLabel } from './classes';
 import { cardCode } from './people';
 
@@ -41,32 +42,6 @@ export function downloadQrCard(card: QrCard, dataUrl: string): void {
   link.click();
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = src;
-  });
-}
-
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
 /** Draws the card and returns it as a PNG data URL. */
 export async function renderQrCard(card: QrCard): Promise<string> {
   const canvas = document.createElement('canvas');
@@ -78,41 +53,12 @@ export async function renderQrCard(card: QrCard): Promise<string> {
   canvas.width = width;
   canvas.height = height;
 
-  const font = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-  const RED = '#dc2626';
-  const BLACK = '#0a0a0a';
-
-  // White card background
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, width, height);
-
-  // Black brand header
-  ctx.fillStyle = BLACK;
-  ctx.fillRect(0, 0, width, 170);
-  // Red accent stripe
-  ctx.fillStyle = RED;
-  ctx.fillRect(0, 170, width, 10);
-
-  // Logo (white version) on the header
-  const logo = await loadImage('/logo-white.png').catch(() => null);
-  const logoH = 110;
-  if (logo) {
-    const logoW = (logo.width / logo.height) * logoH;
-    ctx.drawImage(logo, 40, 30, logoW, logoH);
-  }
-
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `800 40px ${font}`;
-  ctx.fillText('THE MATHS CLASS', 140, 84);
-  ctx.fillStyle = RED;
-  ctx.font = `700 24px ${font}`;
-  ctx.fillText('#themathsclz', 140, 122);
+  await drawCardFrame(ctx, width, height, 'CLASS ATTENDANCE ID  •  Show this QR when you arrive');
 
   // Class line
   ctx.textAlign = 'center';
   ctx.fillStyle = '#525252';
-  ctx.font = `600 24px ${font}`;
+  ctx.font = `600 24px ${CARD_FONT}`;
   ctx.fillText(
     card.classLabel,
     width / 2,
@@ -126,7 +72,7 @@ export async function renderQrCard(card: QrCard): Promise<string> {
     width: 360,
     margin: 1,
     color: {
-      dark: BLACK,
+      dark: CARD_BLACK,
       light: '#ffffff',
     },
   });
@@ -135,31 +81,24 @@ export async function renderQrCard(card: QrCard): Promise<string> {
   // QR inside a thin red frame
   const qrX = (width - 360) / 2;
   const qrY = 256;
-  ctx.strokeStyle = RED;
+  ctx.strokeStyle = CARD_RED;
   ctx.lineWidth = 4;
   roundRect(ctx, qrX - 16, qrY - 16, 392, 392, 24);
   ctx.stroke();
   ctx.drawImage(qrCanvas, qrX, qrY, 360, 360);
 
   // Student Name
-  ctx.fillStyle = BLACK;
-  ctx.font = `800 38px ${font}`;
+  ctx.fillStyle = CARD_BLACK;
+  ctx.font = `800 38px ${CARD_FONT}`;
   ctx.fillText(card.name, width / 2, 700, width - 60);
 
   // Student Code pill
   ctx.fillStyle = '#fef2f2';
   roundRect(ctx, width / 2 - 140, 722, 280, 52, 26);
   ctx.fill();
-  ctx.fillStyle = RED;
+  ctx.fillStyle = CARD_RED;
   ctx.font = `bold 28px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.fillText(card.code, width / 2, 758);
-
-  // Black footer
-  ctx.fillStyle = BLACK;
-  ctx.fillRect(0, height - 48, width, 48);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `600 19px ${font}`;
-  ctx.fillText('CLASS ATTENDANCE ID  •  Show this QR when you arrive', width / 2, height - 17);
 
   return canvas.toDataURL('image/png');
 }

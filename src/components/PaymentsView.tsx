@@ -14,15 +14,15 @@ import { AttendanceRecord, ClassGroup, FeeType, PaymentRecord, Student, Town } f
 import { getCurrentMonthISO, shiftMonth } from '../utils/dates';
 import { cardCode } from '../utils/people';
 import {
-  buildDayReceiptMessage,
   buildDayReminderMessage,
   buildFeeReminderMessage,
-  buildPaymentReceiptMessage,
   formatMonthEnglish,
   openWhatsApp,
   parentPhone,
 } from '../utils/whatsapp';
+import { dayReceipt, monthReceipt, Receipt } from '../utils/receipt';
 import { ClassSelector } from './ClassSelector';
+import { ReceiptModal } from './ReceiptModal';
 
 interface PaymentsViewProps {
   classes: ClassGroup[];
@@ -65,6 +65,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
 }) => {
   const [month, setMonth] = useState<string>(initialMonth ?? getCurrentMonthISO());
   const [filter, setFilter] = useState<'all' | 'unpaid' | 'paid'>('all');
+  const [openReceipt, setOpenReceipt] = useState<{ student: Student; receipt: Receipt } | null>(null);
   const [payingStudent, setPayingStudent] = useState<Student | null>(null);
   const [payCardType, setPayCardType] = useState<FeeType>('full');
   const [payAmount, setPayAmount] = useState<string>('');
@@ -185,15 +186,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   };
 
   const handleSendReceipt = (s: Student, rec: PaymentRecord) => {
-    const msg = buildPaymentReceiptMessage(
-      s,
-      currentClass,
-      month,
-      rec.amount,
-      rec.card_type,
-      rec.paid_at
-    );
-    openWhatsApp(parentPhone(s), msg);
+    setOpenReceipt({ student: s, receipt: monthReceipt(s, currentClass, rec) });
   };
 
   // ---- Per-day payments (Individual & Group) ----
@@ -210,12 +203,8 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   };
 
   const sendDayReceipt = (s: Student, days: ClassDay[]) => {
-    const paid = days.filter((d) => d.payment);
-    const amount = paid.reduce((sum, d) => sum + (d.payment?.amount ?? 0), 0);
-    openWhatsApp(
-      parentPhone(s),
-      buildDayReceiptMessage(s, currentClass, paid.map((d) => d.date), amount)
-    );
+    const paid = days.flatMap((d) => (d.payment ? [d.payment] : []));
+    setOpenReceipt({ student: s, receipt: dayReceipt(s, currentClass, month, paid) });
   };
 
   const sendDayReminder = (s: Student, unpaid: ClassDay[]) => {
@@ -453,6 +442,14 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
             );
           })}
         </div>
+      )}
+
+      {openReceipt && (
+        <ReceiptModal
+          student={openReceipt.student}
+          receipt={openReceipt.receipt}
+          onClose={() => setOpenReceipt(null)}
+        />
       )}
 
       {/* Record Payment Modal */}

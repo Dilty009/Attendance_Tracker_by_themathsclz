@@ -1,5 +1,5 @@
 import { classDescriptorSi, classDescriptorWithInstituteSi } from './classes';
-import { ClassGroup, FeeType, Student } from '../types';
+import { ClassGroup, Student } from '../types';
 
 const SINHALA_MONTHS: Record<string, string> = {
   '01': 'ජනවාරි',
@@ -26,12 +26,6 @@ export function formatMonthEnglish(ym: string): string {
   const [year, month] = ym.split('-');
   const date = new Date(Number(year), Number(month) - 1, 1);
   return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-}
-
-export function formatFeeTypeSinhala(feeType: FeeType): string {
-  if (feeType === 'free') return 'නොමිලේ කාඩ්පත';
-  if (feeType === 'half') return 'අර්ධ ගාස්තු කාඩ්පත';
-  return 'සම්පූර්ණ ගාස්තුව';
 }
 
 /**
@@ -74,6 +68,11 @@ export function phoneContacts(s: Student): PhoneContact[] {
   return contacts;
 }
 
+/** Opens the chat with this number only, with nothing typed. */
+export function openWhatsAppChat(phone: string): void {
+  window.open(`https://wa.me/${formatSriLankaWhatsAppNumber(phone)}`, '_blank', 'noopener,noreferrer');
+}
+
 export function openWhatsApp(phone: string, message: string): void {
   const formatted = formatSriLankaWhatsAppNumber(phone);
   const encoded = encodeURIComponent(message);
@@ -88,23 +87,6 @@ export function buildAbsentMessage(student: Student, cls: ClassGroup, date: stri
     `ආයුබෝවන්,`,
     `${student.name} අද (${date}) ${classDescriptorSi(cls)} පන්තියට පැමිණ නැත.`,
     `කරුණාකර මේ පිළිබඳව අවධානය යොමු කරන්න.`,
-    `ස්තූතියි!`,
-  ].join('\n');
-}
-
-export function buildPaymentReceiptMessage(
-  student: Student,
-  cls: ClassGroup,
-  month: string,
-  amount: number,
-  cardType: FeeType,
-  paidAt: string
-): string {
-  const monthSi = formatMonthSinhala(month);
-  const cardSi = formatFeeTypeSinhala(cardType);
-  return [
-    `ආයුබෝවන්,`,
-    `${student.name} (${classDescriptorSi(cls)}) සඳහා ${monthSi} මාසයේ පන්ති ගාස්තුව (රු. ${amount.toLocaleString()} - ${cardSi}) ${paidAt} දින සාර්ථකව ගෙවා ඇත.`,
     `ස්තූතියි!`,
   ].join('\n');
 }
@@ -126,24 +108,6 @@ export function buildFeeReminderMessage(
 /** "2026-12-06" -> "12/06"; several dates joined with commas. */
 function formatDaysShort(dates: string[]): string {
   return dates.map((d) => `${d.slice(5, 7)}/${d.slice(8, 10)}`).join(', ');
-}
-
-/** Receipt for Individual & Group classes, which are paid per class day. */
-export function buildDayReceiptMessage(
-  student: Student,
-  cls: ClassGroup,
-  dates: string[],
-  amount: number
-): string {
-  const when =
-    dates.length === 1
-      ? `${dates[0]} දින පන්තියේ`
-      : `පන්ති දින ${dates.length}ක (${formatDaysShort(dates)})`;
-  return [
-    `ආයුබෝවන්,`,
-    `${student.name} (${classDescriptorSi(cls)}) සඳහා ${when} ගාස්තුව රු. ${amount.toLocaleString()} සාර්ථකව ගෙවා ඇත.`,
-    `ස්තූතියි!`,
-  ].join('\n');
 }
 
 /** Reminder for unpaid class days (Individual & Group classes). */
