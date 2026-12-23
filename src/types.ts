@@ -80,4 +80,14 @@ export interface PaymentRecord {
   note?: string;
 }
 
+/** Part of the teacher's income from one section that was put into savings. */
+export interface SavingRecord {
+  id: string;
+  town: Town;
+  /** Month whose income the money came from (YYYY-MM). */
+  month: string;
+  amount: number;
+  saved_at: string; // YYYY-MM-DD
+}
+
 export type TabKey = 'dashboard' | 'attendance' | 'payments' | 'students';

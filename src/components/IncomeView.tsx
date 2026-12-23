@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Wallet } from 'lucide-react';
-import { AttendanceRecord, ClassGroup, PaymentRecord, Student, Town } from '../types';
+import { AttendanceRecord, ClassGroup, PaymentRecord, SavingRecord, Student, Town } from '../types';
 import {
   INSTITUTE_FEE_PERCENT,
   SECTIONS,
@@ -12,6 +12,7 @@ import {
 } from '../utils/classes';
 import { getCurrentMonthISO, shiftMonth } from '../utils/dates';
 import { formatMonthEnglish } from '../utils/whatsapp';
+import { SavingsBox } from './SavingsBox';
 
 interface IncomeViewProps {
   town: Town;
@@ -19,7 +20,11 @@ interface IncomeViewProps {
   students: Student[];
   attendance: AttendanceRecord[];
   payments: PaymentRecord[];
+  savings: SavingRecord[];
+  onAddSaving: (town: Town, month: string, amount: number) => Promise<boolean>;
+  onRemoveSaving: (id: string) => Promise<boolean>;
   onBack: () => void;
+  backLabel: string;
   /** Opens the class in Fees, on the month shown here. */
   onOpenFees: (classId: string, month: string) => void;
 }
@@ -85,7 +90,11 @@ export const IncomeView: React.FC<IncomeViewProps> = ({
   students,
   attendance,
   payments,
+  savings,
+  onAddSaving,
+  onRemoveSaving,
   onBack,
+  backLabel,
   onOpenFees,
 }) => {
   const [month, setMonth] = useState(getCurrentMonthISO());
@@ -139,7 +148,7 @@ export const IncomeView: React.FC<IncomeViewProps> = ({
         <button
           type="button"
           onClick={onBack}
-          aria-label="Back to Home"
+          aria-label={backLabel}
           className="h-10 w-10 shrink-0 flex items-center justify-center rounded-xl bg-surface border border-slate-200 text-slate-700 active:scale-95"
         >
           <ArrowLeft className="w-5 h-5" />
@@ -203,6 +212,15 @@ export const IncomeView: React.FC<IncomeViewProps> = ({
           </div>
         </div>
       )}
+
+      <SavingsBox
+        key={month}
+        month={month}
+        income={myIncome}
+        entries={savings.filter((s) => s.town === town && s.month === month)}
+        onAdd={(amount) => onAddSaving(town, month, amount)}
+        onRemove={onRemoveSaving}
+      />
 
       <div className="flex gap-1.5 bg-slate-200/70 p-1 rounded-xl">
         {(

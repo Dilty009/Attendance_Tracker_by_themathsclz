@@ -9,7 +9,9 @@ import {
   FeeType,
   MarkedVia,
   PaymentRecord,
+  SavingRecord,
   Student,
+  Town,
 } from '../types';
 import { getTodayISO } from '../utils/dates';
 import { cardCode, enrolmentsOf } from '../utils/people';
@@ -20,6 +22,7 @@ const STORAGE_KEYS = {
   attendance: 'classtrack_attendance_v1',
   payments: 'classtrack_payments_v1',
   cancelled: 'classtrack_cancelled_v1',
+  savings: 'classtrack_savings_v1',
 };
 
 function readLS<T>(key: string, fallback: T): T {
@@ -48,11 +51,20 @@ const STUDENT_PHONE_HINT =
 const MULTI_CLASS_HINT =
   'To put one student in several classes, the database needs a one-time upgrade. Run supabase/upgrade-multiple-classes.sql in the Supabase SQL Editor (safe to run again).';
 
+const SAVINGS_HINT =
+  'To keep savings, the database needs a one-time upgrade. Run supabase/upgrade-savings.sql in the Supabase SQL Editor (safe to run again).';
+
 const UPGRADE_HINT =
   'The database needs a one-time upgrade. Run supabase/upgrade-private-classes.sql in the Supabase SQL Editor (safe to run again).';
 
+/** True when the savings table hasn't been added to the database yet. */
+function isSavingsTableMissing(err: { message: string; code?: string }): boolean {
+  return (err.code === '42P01' || err.code === 'PGRST205') && /savings/.test(err.message);
+}
+
 /** Friendlier message when the Supabase upgrade script hasn't been run yet. */
 function dbErrorMessage(err: { message: string; code?: string }): string {
+  if (isSavingsTableMissing(err)) return SAVINGS_HINT;
   if (/whatsapp_group_link/.test(err.message)) return GROUP_LINK_HINT;
   if (/qr_code/.test(err.message)) return MULTI_CLASS_HINT;
   if (/student_whatsapp/.test(err.message)) return STUDENT_PHONE_HINT;
@@ -85,6 +97,9 @@ export function useClassStore(isAuthenticated: boolean) {
   const [cancelled, setCancelled] = useState<CancelledClass[]>(() =>
     isSupabaseConfigured ? [] : readLS(STORAGE_KEYS.cancelled, [])
   );
+  const [savings, setSavings] = useState<SavingRecord[]>(() =>
+    isSupabaseConfigured ? [] : readLS(STORAGE_KEYS.savings, [])
+  );
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [error, setError] = useState<string | null>(null);
 
@@ -109,6 +124,10 @@ export function useClassStore(isAuthenticated: boolean) {
     if (!isSupabaseConfigured) writeLS(STORAGE_KEYS.cancelled, cancelled);
   }, [cancelled]);
 
+  useEffect(() => {
+    if (!isSupabaseConfigured) writeLS(STORAGE_KEYS.savings, savings);
+  }, [savings]);
+
   // Load everything from Supabase when configured & authenticated
   const refreshFromSupabase = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase || !isAuthenticated) {
@@ -118,13 +137,14 @@ export function useClassStore(isAuthenticated: boolean) {
     setLoading(true);
     setError(null);
     try {
-      const [clsRes, stuRes, attRes, payRes, canRes] = await Promise.all([
+      const [clsRes, stuRes, attRes, payRes, canRes, savRes] = await Promise.all([
         supabase.from('classes').select('*').order('town').order('grade'),
         supabase.from('students').select('*').order('name'),
         supabase.from('attendance').select('*'),
         supabase.from('payments').select('*'),
         // Table added by the upgrade script; the app keeps working without it.
         supabase.from('cancelled_classes').select('*'),
+        supabase.from('savings').select('*'),
       ]);
 
       if (clsRes.error) throw clsRes.error;
@@ -137,6 +157,11 @@ export function useClassStore(isAuthenticated: boolean) {
       setAttendance((attRes.data as AttendanceRecord[]) ?? []);
       setPayments((payRes.data as PaymentRecord[]) ?? []);
       setCancelled(canRes.error ? [] : ((canRes.data as CancelledClass[]) ?? []));
+      setSavings((savRes.data as SavingRecord[]) ?? []);
+      // Without the table there are no savings yet; any other error must not look like Rs. 0.
+      if (savRes.error && !isSavingsTableMissing(savRes.error)) {
+        setError(`Savings could not be loaded: ${savRes.error.message}`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load data from Supabase');
     } finally {
@@ -565,6 +590,37 @@ export function useClassStore(isAuthenticated: boolean) {
     }
   }, []);
 
+  /** Puts part of a section's income for a month into savings. Returns false if saving failed. */
+  const addSaving = useCallback(
+    async (town: Town, month: string, amount: number): Promise<boolean> => {
+      const row = { town, month, amount, saved_at: getTodayISO() };
+      let created: SavingRecord = { ...row, id: makeId() };
+      if (isSupabaseConfigured && supabase) {
+        const { data, error: err } = await supabase.from('savings').insert(row).select().single();
+        if (err) {
+          setError(dbErrorMessage(err));
+          return false;
+        }
+        created = data as SavingRecord;
+      }
+      setSavings((prev) => [...prev, created]);
+      return true;
+    },
+    []
+  );
+
+  const removeSaving = useCallback(async (id: string): Promise<boolean> => {
+    if (isSupabaseConfigured && supabase) {
+      const { error: err } = await supabase.from('savings').delete().eq('id', id);
+      if (err) {
+        setError(dbErrorMessage(err));
+        return false;
+      }
+    }
+    setSavings((prev) => prev.filter((s) => s.id !== id));
+    return true;
+  }, []);
+
   const loadSampleStudents = useCallback(async () => {
     const samples: Array<{ name: string; class_id: string; student_whatsapp?: string; parent_whatsapp: string; fee_type: FeeType }> = [
       { name: 'Kasun Perera', class_id: 'ja-ela-g10', parent_whatsapp: '0771234567', fee_type: 'full' },
@@ -585,6 +641,7 @@ export function useClassStore(isAuthenticated: boolean) {
     attendance,
     payments,
     cancelled,
+    savings,
     loading,
     error,
     setError,
@@ -604,6 +661,8 @@ export function useClassStore(isAuthenticated: boolean) {
     removePayment,
     cancelClass,
     restoreClass,
+    addSaving,
+    removeSaving,
     loadSampleStudents,
   };
 }

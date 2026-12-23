@@ -70,6 +70,16 @@ CREATE TABLE IF NOT EXISTS public.cancelled_classes (
   UNIQUE(class_id, date)
 );
 
+-- Part of the teacher's income from each section put into savings
+CREATE TABLE IF NOT EXISTS public.savings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  town TEXT NOT NULL CHECK (town IN ('Ja-Ela', 'Welipillewa', 'Private')),
+  month TEXT NOT NULL, -- Month the income came from. Format: YYYY-MM
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  saved_at TEXT NOT NULL, -- Format: YYYY-MM-DD
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_students_class_id ON public.students(class_id);
 CREATE INDEX IF NOT EXISTS idx_students_qr_code ON public.students(qr_code);
 CREATE INDEX IF NOT EXISTS idx_attendance_class_date ON public.attendance(class_id, date);
@@ -81,6 +91,8 @@ ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cancelled_classes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.savings ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.savings TO authenticated;
 
 CREATE POLICY "Authenticated full access to classes"
   ON public.classes FOR ALL TO authenticated USING (true) WITH CHECK (true);
@@ -96,6 +108,9 @@ CREATE POLICY "Authenticated full access to payments"
 
 CREATE POLICY "Authenticated full access to cancelled_classes"
   ON public.cancelled_classes FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY "Authenticated full access to savings"
+  ON public.savings FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
 -- Seed the 14 default classes
 INSERT INTO public.classes (id, town, town_si, grade, subject, subject_si, monthly_fee) VALUES

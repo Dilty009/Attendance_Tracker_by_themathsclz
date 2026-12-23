@@ -26,7 +26,7 @@ import {
   teacherShare,
 } from '../utils/classes';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { AttendanceRecord, CancelledClass, ClassGroup, PaymentRecord, Student, TabKey, Town } from '../types';
+import { AttendanceRecord, CancelledClass, ClassGroup, PaymentRecord, SavingRecord, Student, TabKey, Town } from '../types';
 import { getCurrentMonthISO, getTodayISO } from '../utils/dates';
 import { cardCode, groupPeople } from '../utils/people';
 import { formatMonthEnglish } from '../utils/whatsapp';
@@ -39,9 +39,12 @@ interface DashboardViewProps {
   attendance: AttendanceRecord[];
   payments: PaymentRecord[];
   cancelled: CancelledClass[];
+  savings: SavingRecord[];
   onJumpToClass: (town: Town, classId: string, tab: TabKey) => void;
   /** Opens the list of who paid and who didn't for one section. */
   onOpenIncome: (town: Town) => void;
+  /** Opens the list of how much was saved from each section. */
+  onOpenSavings: () => void;
   onLoadSamples: () => Promise<void>;
   schedule: CalendarSchedule;
   onOpenCalendarSettings: () => void;
@@ -54,8 +57,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   attendance,
   payments,
   cancelled,
+  savings,
   onJumpToClass,
   onOpenIncome,
+  onOpenSavings,
   onLoadSamples,
   schedule,
   onOpenCalendarSettings,
@@ -121,6 +126,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   }, [classes, students, attendance, payments, today, currentMonth]);
 
+  const totalSavings = useMemo(() => savings.reduce((sum, s) => sum + s.amount, 0), [savings]);
+
   const studentsByClass = useMemo(() => {
     const map: Record<string, number> = {};
     for (const s of students) map[s.class_id] = (map[s.class_id] ?? 0) + 1;
@@ -177,14 +184,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span className="text-[#f05a72] text-xl font-bold mr-1">Rs.</span>
             {stats.collected.toLocaleString()}
           </div>
-          <div className="relative mt-4 rounded-2xl bg-white/10 px-3.5 py-3 flex items-center justify-between gap-3">
-            <div className="min-w-0">
+          <div className="relative mt-4 grid grid-cols-2 gap-2">
+            <div className="min-w-0 rounded-2xl bg-white/10 px-3 py-3">
               <div className="text-[13px] font-bold text-white">My Income</div>
               <div className="text-[11px] text-white/60">After institute fees</div>
+              <div className="mt-1.5 text-lg leading-tight font-extrabold text-white tabular-nums">
+                <span className="text-xs font-bold">Rs.</span> {stats.myIncome.toLocaleString()}
+              </div>
             </div>
-            <div className="text-xl font-extrabold text-white whitespace-nowrap tabular-nums">
-              Rs. {stats.myIncome.toLocaleString()}
-            </div>
+            <button
+              type="button"
+              onClick={onOpenSavings}
+              className="min-w-0 rounded-2xl bg-white/10 px-3 py-3 text-left hover:bg-white/15 active:bg-white/20 transition"
+            >
+              <span className="flex items-center justify-between gap-1 text-[13px] font-bold text-white">
+                Total Savings
+                <ChevronRight className="w-4 h-4 shrink-0 text-white/50" />
+              </span>
+              <span className="block text-[11px] text-white/60">All months</span>
+              <span className="block mt-1.5 text-lg leading-tight font-extrabold text-white tabular-nums">
+                <span className="text-xs font-bold">Rs.</span> {totalSavings.toLocaleString()}
+              </span>
+            </button>
           </div>
           {/* Collected per institute, and from Individual & Group classes */}
           <ul className="relative mt-4 pt-3 border-t border-white/10">
