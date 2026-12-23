@@ -157,10 +157,14 @@ export function buildQrCardMessage(student: Student, cls: ClassGroup, cardUrl: s
 /** Welcome message with the class's WhatsApp group invite link, sent to a new student and their parent. */
 export function buildGroupInviteMessage(student: Student, cls: ClassGroup): string {
   return [
-    `ආයුබෝවන්,`,
-    `${student.name} ${classDescriptorWithInstituteSi(cls)} පන්තියට ලියාපදිංචි වූ බව සතුටින් දන්වමු.`,
-    `පන්තියේ WhatsApp group එකට පහත link එකෙන් join වන්න:`,
+    // Wording chosen by the owner. The name is on the greeting line, so it never runs into the class.
+    `ආයුබෝවන්! ${student.name} 😎`,
+    `${classDescriptorWithInstituteSi(cls)} පන්තියට ඔබව සාදරයෙන් පිළිගනිමු.❤`,
+    ``,
+    `පන්තියේ WhatsApp group එකට පහත link එකෙන් join වන්න 👇:`,
     cls.whatsapp_group_link ?? '',
+    ``,
     `ස්තූතියි!`,
+    `#themathsclz`,
   ].join('\n');
 }
