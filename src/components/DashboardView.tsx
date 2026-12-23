@@ -174,7 +174,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-[#c8102e]/45 blur-3xl" />
           <div className="relative flex items-center justify-between">
             <span className="text-[11px] font-bold text-white/60 uppercase tracking-[0.14em]">
-              {formatMonthEnglish(currentMonth)} · Fees Collected
+              {formatMonthEnglish(currentMonth)} · My Income
             </span>
             <span className="h-8 w-8 rounded-xl bg-white/10 flex items-center justify-center">
               <Wallet className="w-4 h-4 text-white" />
@@ -182,14 +182,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="relative text-[34px] leading-none font-extrabold mt-3 tracking-tight">
             <span className="text-[#f05a72] text-xl font-bold mr-1">Rs.</span>
-            {stats.collected.toLocaleString()}
+            {stats.myIncome.toLocaleString()}
           </div>
+          <div className="relative mt-2 text-[11px] text-white/60">After institute fees</div>
           <div className="relative mt-4 grid grid-cols-2 gap-2">
             <div className="min-w-0 rounded-2xl bg-white/10 px-3 py-3">
-              <div className="text-[13px] font-bold text-white">My Income</div>
-              <div className="text-[11px] text-white/60">After institute fees</div>
+              <div className="text-[13px] font-bold text-white">Fees Collected</div>
+              <div className="text-[11px] text-white/60">Before institute fees</div>
               <div className="mt-1.5 text-lg leading-tight font-extrabold text-white tabular-nums">
-                <span className="text-xs font-bold">Rs.</span> {stats.myIncome.toLocaleString()}
+                <span className="text-xs font-bold">Rs.</span> {stats.collected.toLocaleString()}
               </div>
             </div>
             <button
