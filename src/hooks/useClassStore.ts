@@ -590,7 +590,7 @@ export function useClassStore(isAuthenticated: boolean) {
     }
   }, []);
 
-  /** Puts part of a section's income for a month into savings. Returns false if saving failed. */
+  /** Puts part of a section's income for a month (or class day) into savings. Returns false if saving failed. */
   const addSaving = useCallback(
     async (town: Town, month: string, amount: number): Promise<boolean> => {
       const row = { town, month, amount, saved_at: getTodayISO() };

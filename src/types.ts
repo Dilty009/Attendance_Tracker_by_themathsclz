@@ -84,7 +84,7 @@ export interface PaymentRecord {
 export interface SavingRecord {
   id: string;
   town: Town;
-  /** Month whose income the money came from (YYYY-MM). */
+  /** Income the money came from: a month (YYYY-MM), or a class day (YYYY-MM-DD) for Individual & Group. */
   month: string;
   amount: number;
   saved_at: string; // YYYY-MM-DD

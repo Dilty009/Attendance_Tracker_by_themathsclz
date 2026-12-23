@@ -12,7 +12,7 @@ import {
 } from '../utils/classes';
 import { getCurrentMonthISO, shiftMonth } from '../utils/dates';
 import { formatMonthEnglish } from '../utils/whatsapp';
-import { SavingsBox } from './SavingsBox';
+import { DailySavingsBox, MonthlySavingsBox } from './SavingsBox';
 
 interface IncomeViewProps {
   town: Town;
@@ -121,12 +121,22 @@ export const IncomeView: React.FC<IncomeViewProps> = ({
   );
 
   // Same rule as the Home box, so the two always show the same amount.
-  const collected = useMemo(() => {
+  const monthPayments = useMemo(() => {
     const ids = new Set(classes.filter((c) => c.town === town).map((c) => c.id));
-    return payments
-      .filter((p) => ids.has(p.class_id) && p.month.slice(0, 7) === month)
-      .reduce((sum, p) => sum + p.amount, 0);
+    return payments.filter((p) => ids.has(p.class_id) && p.month.slice(0, 7) === month);
   }, [classes, payments, town, month]);
+  const collected = monthPayments.reduce((sum, p) => sum + p.amount, 0);
+
+  const monthSavings = savings.filter((s) => s.town === town && s.month.slice(0, 7) === month);
+  const incomeByDay = useMemo(() => {
+    const byDay = new Map<string, number>();
+    for (const p of monthPayments) {
+      if (p.month.length === 10 && p.amount > 0) {
+        byDay.set(p.month, (byDay.get(p.month) ?? 0) + p.amount);
+      }
+    }
+    return byDay;
+  }, [monthPayments]);
 
   const feePercent = INSTITUTE_FEE_PERCENT[town];
   const myIncome = teacherShare(town, collected);
@@ -213,14 +223,25 @@ export const IncomeView: React.FC<IncomeViewProps> = ({
         </div>
       )}
 
-      <SavingsBox
-        key={month}
-        month={month}
-        income={myIncome}
-        entries={savings.filter((s) => s.town === town && s.month === month)}
-        onAdd={(amount) => onAddSaving(town, month, amount)}
-        onRemove={onRemoveSaving}
-      />
+      {town === 'Private' ? (
+        <DailySavingsBox
+          key={month}
+          month={month}
+          incomeByDay={incomeByDay}
+          entries={monthSavings}
+          onAdd={(day, amount) => onAddSaving(town, day, amount)}
+          onRemove={onRemoveSaving}
+        />
+      ) : (
+        <MonthlySavingsBox
+          key={month}
+          month={month}
+          income={myIncome}
+          entries={monthSavings}
+          onAdd={(amount) => onAddSaving(town, month, amount)}
+          onRemove={onRemoveSaving}
+        />
+      )}
 
       <div className="flex gap-1.5 bg-slate-200/70 p-1 rounded-xl">
         {(

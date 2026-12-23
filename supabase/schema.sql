@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS public.cancelled_classes (
 CREATE TABLE IF NOT EXISTS public.savings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   town TEXT NOT NULL CHECK (town IN ('Ja-Ela', 'Welipillewa', 'Private')),
-  month TEXT NOT NULL, -- Month the income came from. Format: YYYY-MM
+  month TEXT NOT NULL, -- Income it came from. Format: YYYY-MM (Individual & Group: class day YYYY-MM-DD)
   amount INTEGER NOT NULL CHECK (amount > 0),
   saved_at TEXT NOT NULL, -- Format: YYYY-MM-DD
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

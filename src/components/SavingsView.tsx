@@ -30,9 +30,9 @@ export const SavingsView: React.FC<SavingsViewProps> = ({ savings, onBack, onOpe
   const totals = useMemo(() => totalsByTown(savings), [savings]);
   const months = useMemo(
     () =>
-      [...new Set(savings.map((s) => s.month))]
+      [...new Set(savings.map((s) => s.month.slice(0, 7)))]
         .sort((a, b) => b.localeCompare(a))
-        .map((month) => ({ month, totals: totalsByTown(savings.filter((s) => s.month === month)) })),
+        .map((month) => ({ month, totals: totalsByTown(savings.filter((s) => s.month.slice(0, 7) === month)) })),
     [savings]
   );
 
