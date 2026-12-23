@@ -11,6 +11,7 @@ import { DashboardView } from './components/DashboardView';
 import { IncomeView } from './components/IncomeView';
 import { LoginScreen } from './components/LoginScreen';
 import { PaymentsView } from './components/PaymentsView';
+import { SavingsView } from './components/SavingsView';
 import { StudentsView } from './components/StudentsView';
 import { ThemeToggle } from './components/ThemeToggle';
 import { useClassStore } from './hooks/useClassStore';
@@ -94,12 +95,15 @@ export function App() {
 
   // Section whose paid / unpaid list is open on Home.
   const [incomeTown, setIncomeTown] = useState<Town | null>(null);
+  // Total Savings page on Home. A section opened from it goes back to it.
+  const [savingsOpen, setSavingsOpen] = useState(false);
   // Month to show when Fees is opened from that list.
   const [feesMonth, setFeesMonth] = useState<string | undefined>();
 
   const handleNavigate = (tab: TabKey) => {
     setKeepSelection(false);
     setIncomeTown(null);
+    setSavingsOpen(false);
     setFeesMonth(undefined);
     setActiveTab(tab);
   };
@@ -229,14 +233,26 @@ export function App() {
                 students={store.students}
                 attendance={store.attendance}
                 payments={store.payments}
+                savings={store.savings}
+                onAddSaving={store.addSaving}
+                onRemoveSaving={store.removeSaving}
                 onBack={() => setIncomeTown(null)}
+                backLabel={savingsOpen ? 'Back to Total Savings' : 'Back to Home'}
                 onOpenFees={(classId, month) =>
                   handleJumpToClass(incomeTown, classId, 'payments', month)
                 }
               />
             )}
 
-            {activeTab === 'dashboard' && !incomeTown && (
+            {activeTab === 'dashboard' && !incomeTown && savingsOpen && (
+              <SavingsView
+                savings={store.savings}
+                onBack={() => setSavingsOpen(false)}
+                onOpenSection={setIncomeTown}
+              />
+            )}
+
+            {activeTab === 'dashboard' && !incomeTown && !savingsOpen && (
               <DashboardView
                 classes={store.classes}
                 students={store.students}
@@ -244,7 +260,9 @@ export function App() {
                 payments={store.payments}
                 cancelled={store.cancelled}
                 onJumpToClass={handleJumpToClass}
+                savings={store.savings}
                 onOpenIncome={setIncomeTown}
+                onOpenSavings={() => setSavingsOpen(true)}
                 onLoadSamples={store.loadSampleStudents}
                 schedule={schedule}
                 onOpenCalendarSettings={() => setCalendarOpen(true)}

@@ -17,6 +17,8 @@ A mobile-first Progressive Web App (PWA) designed for iPhone to track weekly stu
 > To save the **student's own phone number** next to the parent's, also run [`supabase/upgrade-student-phone.sql`](supabase/upgrade-student-phone.sql) once. Numbers already saved stay as the parent's.
 >
 > To put **one student in several classes** with one QR code, also run [`supabase/upgrade-multiple-classes.sql`](supabase/upgrade-multiple-classes.sql) once. QR codes already sent keep working.
+>
+> To put part of each institute's income into **Savings**, also run [`supabase/upgrade-savings.sql`](supabase/upgrade-savings.sql) once. It only adds a new table.
 
 ## Features
 - **1-Tap Attendance Checklist** + **Live Camera QR Code Scanner**
