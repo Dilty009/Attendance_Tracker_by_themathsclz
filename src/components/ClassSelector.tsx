@@ -1,7 +1,7 @@
 import React from 'react';
 import { Building2, Pencil, Plus, UsersRound } from 'lucide-react';
 import { ClassGroup, Town } from '../types';
-import { SECTIONS, SECTION_ORDER, isPrivateClass } from '../utils/classes';
+import { SECTIONS, SECTION_ORDER, isAddedInstituteClass, isPrivateClass } from '../utils/classes';
 
 interface ClassSelectorProps {
   classes: ClassGroup[];
@@ -10,10 +10,10 @@ interface ClassSelectorProps {
   selectedClassId: string;
   onSelectClassId: (classId: string) => void;
   studentCounts?: Record<string, number>;
-  /** Shows a "New class" button in the Individual & Group section. */
-  onAddPrivateClass?: () => void;
-  /** Shows a rename / edit button next to the chosen Individual & Group class. */
-  onEditPrivateClass?: (classId: string) => void;
+  /** Shows a "New class" button in every section. */
+  onAddClass?: (town: Town) => void;
+  /** Shows a rename / edit button next to the chosen class, if the teacher added it. */
+  onEditClass?: (classId: string) => void;
 }
 
 export const ClassSelector: React.FC<ClassSelectorProps> = ({
@@ -23,8 +23,8 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
   selectedClassId,
   onSelectClassId,
   studentCounts = {},
-  onAddPrivateClass,
-  onEditPrivateClass,
+  onAddClass,
+  onEditClass,
 }) => {
   const townClasses = classes.filter((c) => c.town === selectedTown);
   const isPrivateSection = selectedTown === 'Private';
@@ -72,7 +72,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
       <div className="flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible no-scrollbar pb-1">
         {townClasses.map((cls) => {
           const active = cls.id === selectedClassId;
-          const isAL = cls.grade >= 12;
+          const isAL = cls.subject === 'Combined Mathematics';
           const priv = isPrivateClass(cls);
           const count = studentCounts[cls.id] ?? 0;
           return (
@@ -112,10 +112,10 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
                     : 'Maths'}
               </div>
             </button>
-            {priv && active && onEditPrivateClass && (
+            {(priv || isAddedInstituteClass(cls)) && active && onEditClass && (
               <button
                 type="button"
-                onClick={() => onEditPrivateClass(cls.id)}
+                onClick={() => onEditClass(cls.id)}
                 aria-label={`Rename or edit ${cls.name}`}
                 title="Rename / edit class"
                 className="shrink-0 self-stretch px-3 rounded-2xl border border-slate-200 bg-surface text-slate-600 hover:text-red-700 hover:border-red-300 flex items-center gap-1.5 text-xs font-bold transition active:scale-95"
@@ -128,10 +128,10 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
           );
         })}
 
-        {isPrivateSection && onAddPrivateClass && (
+        {onAddClass && (
           <button
             type="button"
-            onClick={onAddPrivateClass}
+            onClick={() => onAddClass(selectedTown)}
             className="shrink-0 px-3.5 py-2 rounded-2xl border border-dashed border-slate-300 text-slate-600 hover:border-red-300 hover:text-red-700 flex items-center gap-1.5 text-sm font-bold transition active:scale-95"
           >
             <Plus className="w-4 h-4" />

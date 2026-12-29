@@ -1,5 +1,6 @@
 import ICAL from 'ical.js';
 import { ClassGroup, Town } from '../types';
+import { isAddedInstituteClass } from '../utils/classes';
 
 /** One class session taken from the teacher's calendar. */
 export interface CalendarSession {
@@ -197,6 +198,22 @@ function findGrade(text: string): number | null {
   return uniq.length === 1 ? uniq[0] : null;
 }
 
+/** "CM27" -> 2027, the A/L exam year of a Combined Maths batch. */
+function alBatch(text: string): number | null {
+  const cm = text.match(/\bcm\s*'?(\d{2})\b/i);
+  return cm ? 2000 + Number(cm[1]) : null;
+}
+
+/** Words of a name other than its grade: "Gr 11 Geometry" -> ["geometry"]. CM27 counts as a word. */
+function topicWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/\b(?:grade|gr|g)\s*\.?\s*(?:1[0-3]|[6-9])\b/g, ' ')
+    .replace(/(?:1[0-3]|[6-9])\s*(?:ශ්‍රේණිය|ශ්රේණිය|වසර)/g, ' ')
+    .split(/[\s\-–—·,/()]+/)
+    .filter(Boolean);
+}
+
 /**
  * Works out which class an event belongs to from its title (and location).
  * A link the teacher set by hand always wins.
@@ -213,18 +230,40 @@ export function matchClass(
 
   // The event title is the name of a class (individual, group or a renamed institute class).
   const norm = normaliseTitle(title);
-  const named = classes.find((c) => c.name && normaliseTitle(c.name) === norm);
-  if (named) return named.id;
+  // An added class called just "Grade 12" is left to the grade rules at the end.
+  const text = `${title} ${location}`;
+  const town = findTown(text);
+  const added = classes.filter(
+    (c) => isAddedInstituteClass(c) && c.name && (!town || c.town === town)
+  );
+  const addedWithTopic = added.filter((c) => topicWords(c.name!).length > 0);
+  const named = classes.filter(
+    (c) =>
+      c.name &&
+      normaliseTitle(c.name) === norm &&
+      (!isAddedInstituteClass(c) || addedWithTopic.includes(c))
+  );
+  // The same added name at both institutes: only the teacher can tell which one it is.
+  if (named.length > 1 && named.some(isAddedInstituteClass)) return null;
+  if (named.length > 0) return named[0].id;
 
   // Group / individual events never auto-match an institute class.
   if (/\b(group|individual|indiv|personal)\b/i.test(title)) return null;
 
-  const text = `${title} ${location}`;
+  // "Gr 11 Geometry - Weli" is the added class "Grade 11 Geometry", not the Grade 11 class.
+  const words = topicWords(title);
+  const byTopic = addedWithTopic.filter(
+    (c) =>
+      findGrade(c.name!) === findGrade(title) &&
+      alBatch(c.name!) === alBatch(title) &&
+      topicWords(c.name!).every((w) => words.includes(w))
+  );
+  if (byTopic.length > 0) return byTopic.length === 1 ? byTopic[0].id : null;
 
   // "CM27" = Combined Maths, 2027 A/L batch -> SIP College (Ja-Ela) Grade 13 / 12
-  const cm = title.match(/\bcm\s*'?(\d{2})\b/i);
-  if (cm) {
-    const grade = alBatchToGrade(2000 + Number(cm[1]));
+  const batch = alBatch(title);
+  if (batch) {
+    const grade = alBatchToGrade(batch);
     const al = classes.filter(
       (c) => c.grade === grade && c.subject === 'Combined Mathematics' && c.kind !== 'private'
     );
@@ -233,8 +272,11 @@ export function matchClass(
 
   const grade = findGrade(title) ?? findGrade(location);
   if (!grade) return null;
-  const town = findTown(text);
-  const candidates = classes.filter((c) => c.grade === grade && (!town || c.town === town));
+  const candidates = classes.filter(
+    (c) =>
+      (c.grade === grade && (!town || c.town === town)) ||
+      (added.includes(c) && !addedWithTopic.includes(c) && findGrade(c.name!) === grade)
+  );
   return candidates.length === 1 ? candidates[0].id : null;
 }
 

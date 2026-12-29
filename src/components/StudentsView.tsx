@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { calculateExpectedFee } from '../data/defaultClasses';
-import { classLongLabel, classShortLabel, isPrivateClass } from '../utils/classes';
+import { classLongLabel, classShortLabel, isAddedInstituteClass, isPrivateClass } from '../utils/classes';
 import { cardCode, enrolmentsOf, findDuplicates, homeEnrolment } from '../utils/people';
 import { ClassGroup, FeeType, Student, Town } from '../types';
 import { ClassSelector } from './ClassSelector';
@@ -62,7 +62,7 @@ interface StudentsViewProps {
   /** Renames an institute class; null goes back to "Grade 13". */
   onRenameClass: (classId: string, name: string | null) => Promise<void>;
   onUpdateClassGroupLink: (classId: string, link: string | null) => Promise<void>;
-  onAddPrivateClass: () => void;
+  onAddClass: (town: Town) => void;
   onEditClass: (classId: string) => void;
 }
 
@@ -81,7 +81,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onUpdateClassFee,
   onRenameClass,
   onUpdateClassGroupLink,
-  onAddPrivateClass,
+  onAddClass,
   onEditClass,
 }) => {
   const [search, setSearch] = useState('');
@@ -216,7 +216,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   };
 
   const openFeeEditor = () => {
-    if (isPrivateClass(currentClass)) {
+    if (isPrivateClass(currentClass) || isAddedInstituteClass(currentClass)) {
       onEditClass(currentClass.id);
       return;
     }
@@ -296,8 +296,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         selectedClassId={selectedClassId}
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
-        onAddPrivateClass={onAddPrivateClass}
-        onEditPrivateClass={onEditClass}
+        onAddClass={onAddClass}
+        onEditClass={onEditClass}
       />
       </div>
     );
@@ -312,8 +312,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         selectedClassId={selectedClassId}
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
-        onAddPrivateClass={onAddPrivateClass}
-        onEditPrivateClass={onEditClass}
+        onAddClass={onAddClass}
+        onEditClass={onEditClass}
       />
 
       {/* Class Summary Bar + Monthly Fee Setting */}

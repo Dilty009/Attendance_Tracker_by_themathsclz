@@ -14,6 +14,7 @@ import {
   Town,
 } from '../types';
 import { getTodayISO } from '../utils/dates';
+import { orderClasses } from '../utils/classes';
 import { cardCode, enrolmentsOf } from '../utils/people';
 
 const STORAGE_KEYS = {
@@ -152,7 +153,7 @@ export function useClassStore(isAuthenticated: boolean) {
       if (attRes.error) throw attRes.error;
       if (payRes.error) throw payRes.error;
 
-      setClasses(clsRes.data && clsRes.data.length > 0 ? (clsRes.data as ClassGroup[]) : DEFAULT_CLASSES);
+      setClasses(clsRes.data && clsRes.data.length > 0 ? orderClasses(clsRes.data as ClassGroup[]) : DEFAULT_CLASSES);
       setStudents((stuRes.data as Student[]) ?? []);
       setAttendance((attRes.data as AttendanceRecord[]) ?? []);
       setPayments((payRes.data as PaymentRecord[]) ?? []);
@@ -186,7 +187,7 @@ export function useClassStore(isAuthenticated: boolean) {
     }
   }, []);
 
-  /** Creates an Individual / Group class. Returns it, or null if saving failed. */
+  /** Creates a class at an institute, or an Individual / Group class. Returns it, or null if saving failed. */
   const addClass = useCallback(
     async (cls: ClassGroup): Promise<ClassGroup | null> => {
       if (isSupabaseConfigured && supabase) {
@@ -196,7 +197,7 @@ export function useClassStore(isAuthenticated: boolean) {
           return null;
         }
       }
-      setClasses((prev) => [...prev, cls]);
+      setClasses((prev) => orderClasses([...prev, cls]));
       return cls;
     },
     []

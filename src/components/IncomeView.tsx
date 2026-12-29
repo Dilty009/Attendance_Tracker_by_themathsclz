@@ -6,6 +6,7 @@ import {
   SECTIONS,
   classTitle,
   expectedFeeFor,
+  compareInstituteClasses,
   isPrivateClass,
   privateMonthDays,
   teacherShare,
@@ -109,7 +110,7 @@ export const IncomeView: React.FC<IncomeViewProps> = ({
     () =>
       classes
         .filter((c) => c.town === town)
-        .sort((a, b) => a.grade - b.grade || classTitle(a).localeCompare(classTitle(b)))
+        .sort(compareInstituteClasses)
         .map((cls) => ({
           cls,
           rows: students

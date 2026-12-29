@@ -18,7 +18,7 @@ import { useClassStore } from './hooks/useClassStore';
 import { useTheme } from './hooks/useTheme';
 import { useCalendarSchedule } from './hooks/useCalendarSchedule';
 import { CalendarSettingsModal } from './components/CalendarSettingsModal';
-import { PrivateClassModal } from './components/PrivateClassModal';
+import { ClassModal } from './components/ClassModal';
 import { ClassGroup } from './types';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { TabKey, Town } from './types';
@@ -48,9 +48,9 @@ export function App() {
   const store = useClassStore(isAuthenticated);
   const schedule = useCalendarSchedule(store.classes);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  // Create / edit an Individual & Group class. linkTitle = calendar event to link it to.
+  // Create a class in a section (town), or edit one the teacher added. linkTitle = calendar event to link it to.
   const [classEditor, setClassEditor] = useState<
-    null | { classId?: string; presetName?: string; linkTitle?: string }
+    null | { classId?: string; town?: Town; presetName?: string; linkTitle?: string }
   >(null);
   const editingClass = classEditor?.classId
     ? store.classes.find((c) => c.id === classEditor.classId)
@@ -70,19 +70,25 @@ export function App() {
         name: cls.name,
         subject: cls.subject,
         subject_si: cls.subject_si,
-        daily_fee: cls.daily_fee,
+        ...(cls.town === 'Private'
+          ? { daily_fee: cls.daily_fee }
+          : { monthly_fee: cls.monthly_fee }),
+        // Only sent when changed, so other edits keep working before the database upgrade.
+        ...((cls.whatsapp_group_link ?? null) !== (editingClass.whatsapp_group_link ?? null)
+          ? { whatsapp_group_link: cls.whatsapp_group_link }
+          : {}),
       });
       return true;
     }
     const created = await store.addClass(cls);
     if (!created) return false;
     if (classEditor?.linkTitle) schedule.linkTitle(classEditor.linkTitle, created.id);
-    setSelectedTown('Private');
+    setSelectedTown(created.town);
     setSelectedClassId(created.id);
     return true;
   };
 
-  const openNewPrivateClass = () => setClassEditor({});
+  const openNewClass = (town: Town) => setClassEditor({ town });
 
   const handleSignOut = async () => {
     if (supabase) {
@@ -266,7 +272,7 @@ export function App() {
                 onLoadSamples={store.loadSampleStudents}
                 schedule={schedule}
                 onOpenCalendarSettings={() => setCalendarOpen(true)}
-                onAddPrivateClass={openNewPrivateClass}
+                onAddClass={openNewClass}
               />
             )}
 
@@ -285,8 +291,8 @@ export function App() {
                 onRecordPayment={store.recordPayment}
                 schedule={schedule}
                 onOpenCalendarSettings={() => setCalendarOpen(true)}
-                onAddPrivateClass={openNewPrivateClass}
-                onEditPrivateClass={(classId) => setClassEditor({ classId })}
+                onAddClass={openNewClass}
+                onEditClass={(classId) => setClassEditor({ classId })}
                 onRemovePayment={store.removePayment}
                 cancelled={store.cancelled}
                 onCancelClass={store.cancelClass}
@@ -308,8 +314,8 @@ export function App() {
                 onRecordPayment={store.recordPayment}
                 onRemovePayment={store.removePayment}
                 attendance={store.attendance}
-                onAddPrivateClass={openNewPrivateClass}
-                onEditPrivateClass={(classId) => setClassEditor({ classId })}
+                onAddClass={openNewClass}
+                onEditClass={(classId) => setClassEditor({ classId })}
               />
             )}
 
@@ -331,7 +337,7 @@ export function App() {
                 onUpdateClassGroupLink={(classId, link) =>
                   store.updateClass(classId, { whatsapp_group_link: link })
                 }
-                onAddPrivateClass={openNewPrivateClass}
+                onAddClass={openNewClass}
                 onEditClass={(classId) => setClassEditor({ classId })}
               />
             )}
@@ -346,18 +352,21 @@ export function App() {
           schedule={schedule}
           classes={store.classes}
           onClose={() => setCalendarOpen(false)}
-          onCreateClassFromTitle={(title) => setClassEditor({ presetName: title, linkTitle: title })}
+          onCreateClassFromTitle={(title) => setClassEditor({ town: 'Private', presetName: title, linkTitle: title })}
         />
       )}
 
       {classEditor && (
-        <PrivateClassModal
+        <ClassModal
+          town={editingClass?.town ?? classEditor.town ?? 'Private'}
+          classes={store.classes}
           existing={editingClass}
           presetName={classEditor.presetName}
           onSave={handleSaveClass}
           onDelete={async (cls) => {
             await store.deleteClass(cls.id);
-            const fallback = store.classes.find((c) => c.id !== cls.id);
+            const others = store.classes.filter((c) => c.id !== cls.id);
+            const fallback = others.find((c) => c.town === cls.town) ?? others[0];
             if (fallback) {
               setSelectedTown(fallback.town);
               setSelectedClassId(fallback.id);

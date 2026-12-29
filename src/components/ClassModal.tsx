@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
-import { Trash2, UsersRound, X } from 'lucide-react';
-import { ClassGroup, Subject } from '../types';
-import { makePrivateClassId } from '../utils/classes';
+import { Building2, Trash2, UsersRound, X } from 'lucide-react';
+import { ClassGroup, Subject, Town } from '../types';
+import { INSTITUTE_FEE_PERCENT, SECTIONS, classTitle, makeClassId } from '../utils/classes';
+import { normalizeGroupLink } from '../utils/whatsapp';
+import { GroupLinkField } from './GroupLinkField';
 
 interface Props {
+  /** Section the class belongs to: decides if it is charged per month or per class day. */
+  town: Town;
+  classes: ClassGroup[];
   /** Class to edit; omit to create a new one. */
   existing?: ClassGroup;
   /** Pre-filled name, e.g. from a calendar event title. */
@@ -13,12 +18,20 @@ interface Props {
   onClose: () => void;
 }
 
+const TOWN_SI: Record<Town, string> = {
+  'Ja-Ela': 'ජා-ඇළ',
+  Welipillewa: 'වැලිපිල්ලෑව',
+  Private: 'පුද්ගලික',
+};
+
 const SUBJECT_SI: Record<Subject, string> = {
   Mathematics: 'ගණිතය',
   'Combined Mathematics': 'සංයුක්ත ගණිතය',
 };
 
-export const PrivateClassModal: React.FC<Props> = ({
+export const ClassModal: React.FC<Props> = ({
+  town,
+  classes,
   existing,
   presetName = '',
   onSave,
@@ -29,30 +42,46 @@ export const PrivateClassModal: React.FC<Props> = ({
   const [subject, setSubject] = useState<Subject>(
     existing?.subject ?? (/\bcm\d|combined|a\/?l/i.test(presetName) ? 'Combined Mathematics' : 'Mathematics')
   );
-  const [dailyFee, setDailyFee] = useState(String(existing?.daily_fee ?? ''));
+  const isPrivate = town === 'Private';
+  const [fee, setFee] = useState(
+    String((isPrivate ? existing?.daily_fee : existing?.monthly_fee) ?? '')
+  );
+  const [groupLink, setGroupLink] = useState(existing?.whatsapp_group_link ?? '');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  // Two classes with one name at an institute could not be told apart in lists and messages.
+  const nameKey = name.trim().toLowerCase().replace(/\s+/g, ' ');
+  const nameTaken =
+    !isPrivate &&
+    classes.some(
+      (c) => c.town === town && c.id !== existing?.id && classTitle(c).toLowerCase() === nameKey
+    );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || nameTaken) return;
     setSaving(true);
     const base: ClassGroup = existing ?? {
-      id: makePrivateClassId(name),
-      town: 'Private',
-      town_si: 'පුද්ගලික',
+      id: makeClassId(town, name),
+      town,
+      town_si: TOWN_SI[town],
       grade: 0,
       subject,
       subject_si: SUBJECT_SI[subject],
       monthly_fee: 0,
-      kind: 'private',
+      kind: isPrivate ? 'private' : 'institute',
     };
+    const amount = Math.max(0, Math.round(Number(fee) || 0));
+    const link = normalizeGroupLink(groupLink) || null;
     const ok = await onSave({
       ...base,
       name: name.trim(),
       subject,
       subject_si: SUBJECT_SI[subject],
-      daily_fee: Math.max(0, Math.round(Number(dailyFee) || 0)),
+      ...(isPrivate ? { daily_fee: amount } : { monthly_fee: amount }),
+      // Left out when there is none, so creating keeps working before the database upgrade.
+      ...(!isPrivate && (link || existing?.whatsapp_group_link) ? { whatsapp_group_link: link } : {}),
     });
     setSaving(false);
     if (ok) onClose();
@@ -60,17 +89,21 @@ export const PrivateClassModal: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="w-full max-w-md bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden safe-bottom">
+      <div className="w-full max-w-md bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92dvh] overflow-y-auto safe-bottom">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
             <span className="h-9 w-9 rounded-xl bg-red-50 text-red-700 flex items-center justify-center">
-              <UsersRound className="w-5 h-5" />
+              {isPrivate ? <UsersRound className="w-5 h-5" /> : <Building2 className="w-5 h-5" />}
             </span>
             <div>
               <h3 className="font-bold text-slate-900">
-                {existing ? 'Rename / Edit Class' : 'New Individual / Group Class'}
+                {existing ? 'Rename / Edit Class' : isPrivate ? 'New Individual / Group Class' : 'New Class'}
               </h3>
-              <p className="text-xs text-slate-500">Charged per class day</p>
+              <p className="text-xs text-slate-500">
+                {isPrivate
+                  ? 'Charged per class day'
+                  : `${SECTIONS[town].title} (${SECTIONS[town].subtitle}) · Charged per month`}
+              </p>
             </div>
           </div>
           <button
@@ -92,7 +125,8 @@ export const PrivateClassModal: React.FC<Props> = ({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Ayashi G11 or GROUP CS - CM27"
+              placeholder={isPrivate ? 'e.g. Ayashi G11 or GROUP CS - CM27' : 'e.g. Grade 11 Geometry'}
+              maxLength={isPrivate ? undefined : 40}
               className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-base"
             />
             <p className="text-[11px] text-slate-500 mt-1">
@@ -100,6 +134,11 @@ export const PrivateClassModal: React.FC<Props> = ({
                 ? "Renaming keeps this class linked to its calendar events."
                 : "Use the same name as in your calendar, so it links automatically."}
             </p>
+            {nameTaken && (
+              <p className="text-xs font-semibold text-red-700 mt-1">
+                {SECTIONS[town].title} already has a class with this name.
+              </p>
+            )}
           </div>
 
           <div>
@@ -126,27 +165,31 @@ export const PrivateClassModal: React.FC<Props> = ({
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-              Fee per class day (Rs.)
+              {isPrivate ? 'Fee per class day (Rs.)' : 'Full monthly fee (Rs.) *'}
             </label>
             <input
               type="number"
               inputMode="numeric"
               min={0}
               step={100}
-              value={dailyFee}
-              onChange={(e) => setDailyFee(e.target.value)}
+              required={!isPrivate}
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
               placeholder="e.g. 2500"
               className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-surface focus:border-blue-500 outline-none text-base font-bold"
             />
             <p className="text-[11px] text-slate-500 mt-1">
-              The amount agreed with parents for one class day. You can change it for a single day
-              on the Attendance screen. Monthly fee = the fees of the days the student attended.
+              {isPrivate
+                ? 'The amount agreed with parents for one class day. You can change it for a single day on the Attendance screen. Monthly fee = the fees of the days the student attended.'
+                : `${SECTIONS[town].title} keeps ${INSTITUTE_FEE_PERCENT[town]}%, the same as its other classes.`}
             </p>
           </div>
 
+          {!isPrivate && <GroupLinkField value={groupLink} onChange={setGroupLink} />}
+
           <button
             type="submit"
-            disabled={saving || !name.trim()}
+            disabled={saving || !name.trim() || nameTaken}
             className="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm disabled:opacity-50"
           >
             {saving ? 'Saving...' : existing ? 'Save Changes' : 'Create Class'}

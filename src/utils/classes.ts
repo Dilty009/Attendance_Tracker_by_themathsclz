@@ -1,4 +1,4 @@
-import { calculateExpectedFee } from '../data/defaultClasses';
+import { DEFAULT_CLASSES, calculateExpectedFee } from '../data/defaultClasses';
 import { AttendanceRecord, ClassGroup, PaymentRecord, Student, Town } from '../types';
 
 /** Where each section's classes are held. */
@@ -24,6 +24,28 @@ export const SECTION_ORDER: Town[] = ['Ja-Ela', 'Welipillewa', 'Private'];
 
 export function isPrivateClass(c: ClassGroup | undefined | null): boolean {
   return !!c && (c.kind === 'private' || c.town === 'Private');
+}
+
+const STANDARD_IDS = new Set(DEFAULT_CLASSES.map((c) => c.id));
+
+/** A class the teacher added at an institute, next to its standard grade classes. Has no grade (0). */
+export function isAddedInstituteClass(c: ClassGroup): boolean {
+  return !isPrivateClass(c) && !STANDARD_IDS.has(c.id);
+}
+
+/** Institute classes by grade, then the added ones by name. Individual & Group keeps its order. */
+export function orderClasses(classes: ClassGroup[]): ClassGroup[] {
+  return SECTION_ORDER.flatMap((town) => {
+    const list = classes.filter((c) => c.town === town);
+    return town === 'Private' ? list : list.sort(compareInstituteClasses);
+  });
+}
+
+export function compareInstituteClasses(a: ClassGroup, b: ClassGroup): number {
+  return (
+    (a.grade || 99) - (b.grade || 99) ||
+    classTitle(a).localeCompare(classTitle(b), undefined, { numeric: true })
+  );
 }
 
 /** Short name for pills and lists: "Grade 10", or the name given to the class. */
@@ -140,11 +162,12 @@ export function expectedFeeFor(
 
 
 /** Turns a class name into a URL-safe id: "GROUP CS - CM27" -> "pv-group-cs-cm27-x8f2". */
-export function makePrivateClassId(name: string): string {
+export function makeClassId(town: Town, name: string): string {
   const slug = name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 30);
-  return `pv-${slug || 'class'}-${Math.random().toString(36).slice(2, 6)}`;
+  const prefix = town === 'Private' ? 'pv' : `${town.toLowerCase()}-x`;
+  return `${prefix}-${slug || 'class'}-${Math.random().toString(36).slice(2, 6)}`;
 }
