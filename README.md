@@ -25,6 +25,7 @@ A mobile-first Progressive Web App (PWA) designed for iPhone to track weekly stu
 - **Student QR ID Cards** (auto-generated, downloadable PNG & iPhone Share Sheet to WhatsApp)
 - **One Student, Several Classes:** add a student once, then put them in any other class. One QR code works in all of them, with attendance and fees kept separately per class
 - **Monthly Fee Tracking** (Full Fee, Half Card, Free Card + editable monthly fee per class)
+- **No Fee for a Month:** a student who didn't attend can be marked "No fee this month" in Fees. The month stops counting as pending everywhere, adds nothing to income, and can be undone
 - **Inline Fee Status** while taking attendance & scanning QR codes
 - **Fee Receipt Images:** a designed PNG receipt for each payment. The app copies it and opens the parent's WhatsApp chat to paste it, or shares it with the iPhone Share Sheet
 - **1-Tap Sinhala WhatsApp Messages:** Absent Alerts and Fee Reminders to the parent; the QR card to the student; the class group link to both. If only one number is saved, everything goes to that one

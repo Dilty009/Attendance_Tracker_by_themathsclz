@@ -11,7 +11,7 @@ import {
   UserX,
   X,
 } from 'lucide-react';
-import { expectedFeeFor, isPrivateClass, paymentKeyFor } from '../utils/classes';
+import { expectedFeeFor, isPrivateClass, isWaived, paymentKeyFor } from '../utils/classes';
 import { calculateExpectedFee } from '../data/defaultClasses';
 import {
   AttendanceRecord,
@@ -665,6 +665,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                               Rs. {feeDueNow(s).toLocaleString()} unpaid · Tap to Pay
                             </span>
                           ) : null
+                        ) : isWaived(payment) ? (
+                          <span
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleQuickPay(s);
+                            }}
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 cursor-pointer hover:bg-slate-300"
+                          >
+                            No fee this month · Tap to Pay
+                          </span>
                         ) : isPaid ? (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                             {s.fee_type === 'free' ? 'Free Card' : 'Fee Paid ✓'}

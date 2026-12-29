@@ -6,10 +6,18 @@ import {
   CreditCard,
   MessageCircle,
   RotateCcw,
+  UserX,
   Wallet,
   X,
 } from 'lucide-react';
-import { ClassDay, expectedFeeFor, isPrivateClass, privateMonthDays } from '../utils/classes';
+import {
+  ClassDay,
+  WAIVED_PAYMENT,
+  expectedFeeFor,
+  isPrivateClass,
+  isWaived,
+  privateMonthDays,
+} from '../utils/classes';
 import { AttendanceRecord, ClassGroup, FeeType, PaymentRecord, Student, Town } from '../types';
 import { getCurrentMonthISO, shiftMonth } from '../utils/dates';
 import { cardCode } from '../utils/people';
@@ -64,7 +72,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   initialMonth,
 }) => {
   const [month, setMonth] = useState<string>(initialMonth ?? getCurrentMonthISO());
-  const [filter, setFilter] = useState<'all' | 'unpaid' | 'paid'>('all');
+  const [filter, setFilter] = useState<'all' | 'unpaid' | 'paid' | 'waived'>('all');
   const [openReceipt, setOpenReceipt] = useState<{ student: Student; receipt: Receipt } | null>(null);
   const [payingStudent, setPayingStudent] = useState<Student | null>(null);
   const [payCardType, setPayCardType] = useState<FeeType>('full');
@@ -120,6 +128,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     let collected = 0;
     let pending = 0;
     let paidCount = 0;
+    let waivedCount = 0;
     for (const s of classStudents) {
       if (isPrivate) {
         const info = dayInfo.get(s.id);
@@ -129,7 +138,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         continue;
       }
       const rec = paymentByStudent.get(s.id);
-      if (rec) {
+      if (isWaived(rec)) {
+        waivedCount++;
+      } else if (rec) {
         collected += rec.amount;
         paidCount++;
       } else if (s.fee_type === 'free') {
@@ -138,14 +149,16 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         pending += feeFor(s);
       }
     }
-    return { collected, pending, paidCount, total: classStudents.length };
+    return { collected, pending, paidCount, waivedCount, total: classStudents.length };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classStudents, paymentByStudent, currentClass, attendance, month, dayInfo]);
 
   const visibleStudents = useMemo(() => {
     return classStudents.filter((s) => {
       const isPaid = isSettled(s);
-      if (filter === 'paid') return isPaid;
+      const waived = isWaived(paymentByStudent.get(s.id));
+      if (filter === 'waived') return waived;
+      if (filter === 'paid') return isPaid && !waived;
       if (filter === 'unpaid') return !isPaid;
       return true;
     });
@@ -182,6 +195,24 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   const handleUndoPayment = async (s: Student) => {
     if (window.confirm(`Undo ${formatMonthEnglish(month)} payment for ${s.name}?`)) {
       await onRemovePayment(s.id, month);
+    }
+  };
+
+  const handleWaive = async (s: Student) => {
+    const daysPresent = attendance.filter(
+      (a) => a.student_id === s.id && a.status === 'present' && a.date.startsWith(month)
+    ).length;
+    const cameNote =
+      daysPresent > 0
+        ? `\n\nNote: ${s.name} was marked present on ${daysPresent} ${daysPresent === 1 ? 'day' : 'days'} this month.`
+        : '';
+    if (
+      window.confirm(
+        `No fee from ${s.name} for ${formatMonthEnglish(month)}? It will no longer count as pending. You can undo this.${cameNote}`
+      )
+    ) {
+      const { amount, note } = WAIVED_PAYMENT;
+      await onRecordPayment(s.id, s.class_id, month, amount, s.fee_type, note);
     }
   };
 
@@ -264,7 +295,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         <div className="text-center">
           <div className="text-sm font-bold text-slate-900">{formatMonthEnglish(month)}</div>
           <div className="text-[11px] text-slate-500">
-            {stats.paidCount} / {stats.total} settled
+            {stats.paidCount + stats.waivedCount} / {stats.total} settled
           </div>
         </div>
         <button
@@ -301,8 +332,14 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         {(
           [
             { key: 'all', label: `All (${classStudents.length})` },
-            { key: 'unpaid', label: `Unpaid (${stats.total - stats.paidCount})` },
+            {
+              key: 'unpaid',
+              label: `Unpaid (${stats.total - stats.paidCount - stats.waivedCount})`,
+            },
             { key: 'paid', label: `Paid (${stats.paidCount})` },
+            ...(stats.waivedCount > 0 || filter === 'waived'
+              ? [{ key: 'waived', label: `No fee (${stats.waivedCount})` } as const]
+              : []),
           ] as const
         ).map((tab) => (
           <button
@@ -343,6 +380,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               );
             }
             const rec = paymentByStudent.get(s.id);
+            const waived = isWaived(rec);
             const isFree = s.fee_type === 'free';
             const expected = feeFor(s);
 
@@ -350,7 +388,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               <div
                 key={s.id}
                 className={`rounded-2xl border p-3.5 shadow-xs ${
-                  rec || isFree
+                  waived
+                    ? 'bg-slate-50 border-slate-200'
+                    : rec || isFree
                     ? 'bg-emerald-50/50 border-emerald-200'
                     : 'bg-surface border-slate-200/80'
                 }`}
@@ -373,7 +413,11 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                     <div className="text-xs text-slate-500 mt-1">
                       <span className="font-mono text-slate-600">{cardCode(s)}</span>
                       {' · '}
-                      {rec ? (
+                      {waived ? (
+                        <span className="text-slate-600 font-semibold">
+                          No fee this month · Did not attend
+                        </span>
+                      ) : rec ? (
                         <span className="text-emerald-700 font-semibold">
                           Paid Rs. {rec.amount.toLocaleString()} on {rec.paid_at}
                         </span>
@@ -387,14 +431,33 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                     </div>
                   </div>
 
-                  {rec ? (
+                  {rec && !waived ? (
                     <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                   ) : null}
                 </div>
 
                 {/* Action Row */}
                 <div className="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center gap-2">
-                  {rec ? (
+                  {waived ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openPayModal(s)}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-surface hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold active:scale-95 transition"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>Mark Paid</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRemovePayment(s.id, month)}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold active:scale-95 transition"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Undo No Fee</span>
+                      </button>
+                    </>
+                  ) : rec ? (
                     <>
                       <button
                         type="button"
@@ -438,6 +501,16 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                     </>
                   )}
                 </div>
+                {!rec && !isFree && (
+                  <button
+                    type="button"
+                    onClick={() => handleWaive(s)}
+                    className="mt-2 w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold active:scale-95 transition"
+                  >
+                    <UserX className="w-3.5 h-3.5" />
+                    <span>Didn't attend · No fee this month</span>
+                  </button>
+                )}
               </div>
             );
           })}
