@@ -42,8 +42,8 @@ interface PaymentsViewProps {
     note?: string
   ) => Promise<void>;
   onRemovePayment: (studentId: string, month: string) => Promise<void>;
-  onAddPrivateClass: () => void;
-  onEditPrivateClass: (classId: string) => void;
+  onAddClass: (town: Town) => void;
+  onEditClass: (classId: string) => void;
   /** Month to start on; the current month when omitted. */
   initialMonth?: string;
 }
@@ -59,8 +59,8 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   onSelectClassId,
   onRecordPayment,
   onRemovePayment,
-  onAddPrivateClass,
-  onEditPrivateClass,
+  onAddClass,
+  onEditClass,
   initialMonth,
 }) => {
   const [month, setMonth] = useState<string>(initialMonth ?? getCurrentMonthISO());
@@ -232,8 +232,8 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         selectedClassId={selectedClassId}
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
-        onAddPrivateClass={onAddPrivateClass}
-        onEditPrivateClass={onEditPrivateClass}
+        onAddClass={onAddClass}
+        onEditClass={onEditClass}
       />
       </div>
     );
@@ -248,8 +248,8 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         selectedClassId={selectedClassId}
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
-        onAddPrivateClass={onAddPrivateClass}
-        onEditPrivateClass={onEditPrivateClass}
+        onAddClass={onAddClass}
+        onEditClass={onEditClass}
       />
 
       {/* Month Picker */}

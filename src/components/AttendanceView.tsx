@@ -60,8 +60,8 @@ interface AttendanceViewProps {
   ) => Promise<void>;
   schedule: CalendarSchedule;
   onOpenCalendarSettings: () => void;
-  onAddPrivateClass: () => void;
-  onEditPrivateClass: (classId: string) => void;
+  onAddClass: (town: Town) => void;
+  onEditClass: (classId: string) => void;
   onRemovePayment: (studentId: string, month: string) => Promise<void>;
   cancelled: CancelledClass[];
   onCancelClass: (classId: string, date: string, reason?: string) => Promise<boolean>;
@@ -88,8 +88,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   onRecordPayment,
   schedule,
   onOpenCalendarSettings,
-  onAddPrivateClass,
-  onEditPrivateClass,
+  onAddClass,
+  onEditClass,
   onRemovePayment,
   cancelled,
   onCancelClass,
@@ -314,8 +314,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         selectedClassId={selectedClassId}
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
-        onAddPrivateClass={onAddPrivateClass}
-        onEditPrivateClass={onEditPrivateClass}
+        onAddClass={onAddClass}
+        onEditClass={onEditClass}
       />
       </div>
     );
@@ -372,8 +372,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         selectedClassId={selectedClassId}
         onSelectClassId={onSelectClassId}
         studentCounts={studentCounts}
-        onAddPrivateClass={onAddPrivateClass}
-        onEditPrivateClass={onEditPrivateClass}
+        onAddClass={onAddClass}
+        onEditClass={onEditClass}
       />
 
       {/* Class not held (teacher unavailable etc.) */}
