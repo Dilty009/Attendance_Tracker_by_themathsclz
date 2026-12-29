@@ -7,7 +7,7 @@ A mobile-first Progressive Web App (PWA) designed for iPhone to track weekly stu
 - **Welipillewa:** Grades 6–11 Mathematics (6 classes)
 
 ## Sections
-- **SIP College (Ja-Ela)** and **Bright Way (Welipillewa)**: grade-based classes with a monthly fee
+- **SIP College (Ja-Ela)** and **Bright Way (Welipillewa)**: grade-based classes with a monthly fee. Tap **New class** under an institute to add another one (e.g. `Grade 11 Geometry`); it is charged per month and the institute's share is taken as for its other classes
 - **Individual & Group**: your own classes, named like your calendar events (e.g. `GROUP CS - CM27`), charged per class day (agreed fee, can be changed for a single day)
 
 > **Upgrading an existing Supabase project?** Run [`supabase/upgrade-private-classes.sql`](supabase/upgrade-private-classes.sql) once in the SQL Editor to enable Individual & Group classes. It keeps all existing data.
@@ -25,6 +25,7 @@ A mobile-first Progressive Web App (PWA) designed for iPhone to track weekly stu
 - **Student QR ID Cards** (auto-generated, downloadable PNG & iPhone Share Sheet to WhatsApp)
 - **One Student, Several Classes:** add a student once, then put them in any other class. One QR code works in all of them, with attendance and fees kept separately per class
 - **Monthly Fee Tracking** (Full Fee, Half Card, Free Card + editable monthly fee per class)
+- **No Fee for a Month:** a student who didn't attend can be marked "No fee this month" in Fees. The month stops counting as pending everywhere, adds nothing to income, and can be undone
 - **Inline Fee Status** while taking attendance & scanning QR codes
 - **Fee Receipt Images:** a designed PNG receipt for each payment. The app copies it and opens the parent's WhatsApp chat to paste it, or shares it with the iPhone Share Sheet
 - **1-Tap Sinhala WhatsApp Messages:** Absent Alerts and Fee Reminders to the parent; the QR card to the student; the class group link to both. If only one number is saved, everything goes to that one

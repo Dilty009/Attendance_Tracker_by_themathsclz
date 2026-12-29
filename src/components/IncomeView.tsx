@@ -6,7 +6,9 @@ import {
   SECTIONS,
   classTitle,
   expectedFeeFor,
+  compareInstituteClasses,
   isPrivateClass,
+  isWaived,
   privateMonthDays,
   teacherShare,
 } from '../utils/classes';
@@ -33,7 +35,7 @@ type Filter = 'all' | 'unpaid' | 'paid';
 
 interface Row {
   student: Student;
-  /** 'none' = nothing to pay this month (free card, or no class days yet). */
+  /** 'none' = nothing to pay this month (free card, did not attend, or no class days yet). */
   status: 'paid' | 'unpaid' | 'none';
   paid: number;
   due: number;
@@ -64,6 +66,9 @@ function monthRow(
   }
 
   const payment = payments.find((p) => p.student_id === s.id && p.month === month);
+  if (isWaived(payment)) {
+    return { student: s, status: 'none', paid: 0, due: 0, detail: 'No fee · Did not attend' };
+  }
   if (payment) {
     return {
       student: s,
@@ -109,7 +114,7 @@ export const IncomeView: React.FC<IncomeViewProps> = ({
     () =>
       classes
         .filter((c) => c.town === town)
-        .sort((a, b) => a.grade - b.grade || classTitle(a).localeCompare(classTitle(b)))
+        .sort(compareInstituteClasses)
         .map((cls) => ({
           cls,
           rows: students

@@ -48,7 +48,7 @@ interface DashboardViewProps {
   onLoadSamples: () => Promise<void>;
   schedule: CalendarSchedule;
   onOpenCalendarSettings: () => void;
-  onAddPrivateClass: () => void;
+  onAddClass: (town: Town) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -64,7 +64,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onLoadSamples,
   schedule,
   onOpenCalendarSettings,
-  onAddPrivateClass,
+  onAddClass,
 }) => {
   const today = getTodayISO();
   const currentMonth = getCurrentMonthISO();
@@ -439,7 +439,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
               {list.map((cls) => {
                 const count = studentsByClass[cls.id] ?? 0;
-                const isAL = cls.grade >= 12;
+                const isAL = !priv && cls.subject === 'Combined Mathematics';
                 return (
                   <button
                     key={cls.id}
@@ -468,16 +468,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </button>
                 );
               })}
-              {priv && (
-                <button
-                  type="button"
-                  onClick={onAddPrivateClass}
-                  className="p-3 rounded-2xl border border-dashed border-slate-300 text-slate-600 hover:border-red-300 hover:text-red-700 flex flex-col items-center justify-center gap-1 min-h-[86px] transition active:scale-[0.98]"
-                >
-                  <Plus className="w-5 h-5" />
-                  <span className="text-xs font-bold">New class</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => onAddClass(town)}
+                aria-label={`New class in ${section.title}`}
+                className="p-3 rounded-2xl border border-dashed border-slate-300 text-slate-600 hover:border-red-300 hover:text-red-700 flex flex-col items-center justify-center gap-1 min-h-[86px] transition active:scale-[0.98]"
+              >
+                <Plus className="w-5 h-5" />
+                <span className="text-xs font-bold">New class</span>
+              </button>
             </div>
           </div>
         );
