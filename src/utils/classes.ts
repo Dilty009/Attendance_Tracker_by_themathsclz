@@ -99,6 +99,19 @@ export function paymentKeyFor(cls: ClassGroup | undefined, date: string): string
   return isPrivateClass(cls) ? date : date.slice(0, 7);
 }
 
+const WAIVED_NOTE = 'No fee: did not attend';
+
+/**
+ * A month the student did not attend, so no fee is expected. Saved as a Rs. 0 payment with a
+ * fixed note: it adds nothing to income, needs no database change, and older versions of the
+ * app also stop counting the month as pending.
+ */
+export const WAIVED_PAYMENT = { amount: 0, note: WAIVED_NOTE } as const;
+
+export function isWaived(payment: PaymentRecord | undefined): boolean {
+  return payment?.amount === WAIVED_PAYMENT.amount && payment.note === WAIVED_NOTE;
+}
+
 export interface ClassDay {
   date: string; // YYYY-MM-DD
   fee: number; // after half / free card

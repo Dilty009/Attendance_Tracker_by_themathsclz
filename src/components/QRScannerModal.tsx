@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { Camera, CheckCircle2, CreditCard, Keyboard, X, AlertCircle } from 'lucide-react';
-import { classShortLabel, isPrivateClass } from '../utils/classes';
+import { classShortLabel, isPrivateClass, isWaived } from '../utils/classes';
 import { findByCode } from '../utils/people';
 import { AttendanceRecord, ClassGroup, FeeType, PaymentRecord, Student } from '../types';
 
@@ -30,6 +30,8 @@ interface ScanFeedback {
   student?: Student;
   cls?: ClassGroup;
   isPaid?: boolean;
+  /** The month was marked "no fee", but the student is here now. */
+  waived?: boolean;
   expectedFee?: number;
 }
 
@@ -119,7 +121,8 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
     const key = cls ? paymentKeyFor(cls) : month;
     const paidRecord = payments.find((p) => p.student_id === student.id && p.month === key);
     const expectedFee = cls ? feeDueFor(student, cls) : 0;
-    const isPaid = Boolean(paidRecord) || student.fee_type === 'free';
+    const waived = isWaived(paidRecord);
+    const isPaid = (Boolean(paidRecord) && !waived) || student.fee_type === 'free';
 
     const classWarning =
       student.class_id !== selectedClassId && cls
@@ -132,6 +135,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
       student,
       cls,
       isPaid,
+      waived,
       expectedFee,
     });
   };
@@ -271,7 +275,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
                       ) : (
                         <>
                           <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/25 text-white/80 border border-red-400/40">
-                            {feedback.cls && isPrivateClass(feedback.cls) ? "Today's fee" : `${month} Fee`}: UNPAID (Rs. {feedback.expectedFee?.toLocaleString()})
+                            {feedback.cls && isPrivateClass(feedback.cls) ? "Today's fee" : `${month} Fee`}: {feedback.waived ? 'MARKED NO FEE' : 'UNPAID'} (Rs. {feedback.expectedFee?.toLocaleString()})
                           </span>
                           <button
                             type="button"
